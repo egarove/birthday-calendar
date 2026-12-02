@@ -81,63 +81,101 @@ class FirestoreService {
         .doc(uid)
         .collection('cumpleaños')
         .doc(name);
-    final preferences = await birthdayReference
-        .collection('preferencias')
-        .get();
-    await _deletePreferenceDocuments(preferences.docs);
+    for (final collectionName in ['preferencias', 'regalos_pasados']) {
+      final items = await birthdayReference.collection(collectionName).get();
+      await _deleteCollectionDocuments(items.docs);
+    }
     await birthdayReference.delete();
   }
 
   Future<List<String>> getBirthdayPreferences(String birthdayName) async {
-    final uid = authentication.currentUser!.uid;
-    final preferences = await firestore
-        .collection('usuarios')
-        .doc(uid)
-        .collection('cumpleaños')
-        .doc(birthdayName)
-        .collection('preferencias')
-        .get();
-
-    return preferences.docs
-        .map((document) => document.data()['gusto'])
-        .whereType<String>()
-        .toList();
+    return _getBirthdayItems(birthdayName, 'preferencias', 'gusto');
   }
 
   Future<void> saveBirthdayPreferences(
     String birthdayName,
     List<String> preferences,
   ) async {
+    await _saveBirthdayItems(
+      birthdayName,
+      'preferencias',
+      'gusto',
+      preferences,
+    );
+  }
+
+  Future<List<String>> getBirthdayPastGifts(String birthdayName) async {
+    return _getBirthdayItems(birthdayName, 'regalos_pasados', 'regalo');
+  }
+
+  Future<void> saveBirthdayPastGifts(
+    String birthdayName,
+    List<String> gifts,
+  ) async {
+    await _saveBirthdayItems(
+      birthdayName,
+      'regalos_pasados',
+      'regalo',
+      gifts,
+    );
+  }
+
+  Future<List<String>> _getBirthdayItems(
+    String birthdayName,
+    String collectionName,
+    String fieldName,
+  ) async {
     final uid = authentication.currentUser!.uid;
-    final preferencesCollection = firestore
+    final items = await firestore
         .collection('usuarios')
         .doc(uid)
         .collection('cumpleaños')
         .doc(birthdayName)
-        .collection('preferencias');
-    final existingPreferences = await preferencesCollection.get();
-    await _deletePreferenceDocuments(existingPreferences.docs);
+        .collection(collectionName)
+        .get();
 
-    final gustos = preferences
-        .map((preference) => preference.trim())
-        .where((preference) => preference.isNotEmpty)
+    return items.docs
+        .map((document) => document.data()[fieldName])
+        .whereType<String>()
         .toList();
-    for (var offset = 0; offset < gustos.length; offset += 450) {
+  }
+
+  Future<void> _saveBirthdayItems(
+    String birthdayName,
+    String collectionName,
+    String fieldName,
+    List<String> values,
+  ) async {
+    final uid = authentication.currentUser!.uid;
+    final itemsCollection = firestore
+        .collection('usuarios')
+        .doc(uid)
+        .collection('cumpleaños')
+        .doc(birthdayName)
+        .collection(collectionName);
+    final existingItems = await itemsCollection.get();
+    await _deleteCollectionDocuments(existingItems.docs);
+
+    final items = values
+        .map((value) => value.trim())
+        .where((value) => value.isNotEmpty)
+        .toList();
+    for (var offset = 0; offset < items.length; offset += 450) {
       final batch = firestore.batch();
-      for (final gusto in gustos.skip(offset).take(450)) {
-        batch.set(preferencesCollection.doc(), {'gusto': gusto});
+      for (final value in items.skip(offset).take(450)) {
+        batch.set(itemsCollection.doc(), {fieldName: value});
       }
       await batch.commit();
     }
   }
 
-  Future<void> _deletePreferenceDocuments(
-    List<QueryDocumentSnapshot<Map<String, dynamic>>> preferences,
+  Future<void> _deleteCollectionDocuments(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> documents,
   ) async {
-    for (var offset = 0; offset < preferences.length; offset += 450) {
+    for (var offset = 0; offset < documents.length; offset += 450) {
       final batch = firestore.batch();
-      for (final preference in preferences.skip(offset).take(450)) {
-        batch.delete(preference.reference);
+      for (final document in documents.skip(offset).take(450)) {
+        batch.delete(document.reference);
       }
       await batch.commit();
     }

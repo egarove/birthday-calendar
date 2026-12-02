@@ -13,7 +13,9 @@ class _EditScreenState extends State<EditScreen> {
   final TextEditingController nameController = TextEditingController();
   final TextEditingController birthdayController = TextEditingController();
   final TextEditingController preferenceController = TextEditingController();
+  final TextEditingController pastGiftController = TextEditingController();
   final List<String> preferences = [];
+  final List<String> pastGifts = [];
 
   // Nombre original (para detectar cambios de ID)
   String originalName = '';
@@ -23,8 +25,10 @@ class _EditScreenState extends State<EditScreen> {
 
   bool initialized = false;
   bool loadingPreferences = true;
+  bool loadingPastGifts = true;
   bool saving = false;
   String? preferencesError;
+  String? pastGiftsError;
 
   // Form key para validación
   final _formKey = GlobalKey<FormState>();
@@ -44,6 +48,7 @@ class _EditScreenState extends State<EditScreen> {
 
       initialized = true;
       _loadPreferences(originalName);
+      _loadPastGifts(originalName);
     }
   }
 
@@ -71,6 +76,29 @@ class _EditScreenState extends State<EditScreen> {
     }
   }
 
+  Future<void> _loadPastGifts(String birthdayName) async {
+    try {
+      final loadedGifts =
+          await firestoreService.getBirthdayPastGifts(birthdayName);
+      if (mounted) {
+        setState(() {
+          pastGifts
+            ..clear()
+            ..addAll(loadedGifts);
+          pastGiftsError = null;
+          loadingPastGifts = false;
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          pastGiftsError = error.toString();
+          loadingPastGifts = false;
+        });
+      }
+    }
+  }
+
   void _addPreference() {
     final preference = preferenceController.text.trim();
     if (preference.isEmpty) return;
@@ -79,6 +107,115 @@ class _EditScreenState extends State<EditScreen> {
       preferences.add(preference);
       preferenceController.clear();
     });
+  }
+
+  void _addPastGift() {
+    final gift = pastGiftController.text.trim();
+    if (gift.isEmpty) return;
+
+    setState(() {
+      pastGifts.add(gift);
+      pastGiftController.clear();
+    });
+  }
+
+  void _retryPreferences() {
+    setState(() {
+      loadingPreferences = true;
+      preferencesError = null;
+    });
+    _loadPreferences(originalName);
+  }
+
+  void _retryPastGifts() {
+    setState(() {
+      loadingPastGifts = true;
+      pastGiftsError = null;
+    });
+    _loadPastGifts(originalName);
+  }
+
+  Widget _buildItemEditor({
+    required String title,
+    required String itemLabel,
+    required String hint,
+    required String emptyMessage,
+    required String errorMessage,
+    required bool loading,
+    required String? error,
+    required List<String> items,
+    required TextEditingController controller,
+    required VoidCallback onAdd,
+    required ValueChanged<int> onRemove,
+    required VoidCallback onRetry,
+  }) {
+    return Column(
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+        ),
+        const SizedBox(height: 10),
+        if (loading)
+          const Padding(
+            padding: EdgeInsets.all(12),
+            child: CircularProgressIndicator(),
+          )
+        else if (error != null)
+          Column(
+            children: [
+              Text(
+                '$errorMessage: $error',
+                style: TextStyle(color: Colors.red.shade700),
+              ),
+              TextButton(
+                onPressed: onRetry,
+                child: const Text('Reintentar'),
+              ),
+            ],
+          )
+        else ...[
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  decoration: InputDecoration(
+                    labelText: itemLabel,
+                    hintText: hint,
+                    border: const OutlineInputBorder(),
+                  ),
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => onAdd(),
+                ),
+              ),
+              IconButton(
+                tooltip: itemLabel,
+                icon: const Icon(Icons.add_circle_outline),
+                onPressed: onAdd,
+              ),
+            ],
+          ),
+          if (items.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(emptyMessage),
+            )
+          else
+            ...items.asMap().entries.map(
+              (entry) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(entry.value),
+                trailing: IconButton(
+                  tooltip: 'Eliminar',
+                  icon: const Icon(Icons.close),
+                  onPressed: () => onRemove(entry.key),
+                ),
+              ),
+            ),
+        ],
+      ],
+    );
   }
 
   void _showSaveError(Object error) {
@@ -184,82 +321,41 @@ class _EditScreenState extends State<EditScreen> {
 
                     const SizedBox(height: 25),
 
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Gustos y preferencias',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
+                    _buildItemEditor(
+                      title: 'Gustos y preferencias',
+                      itemLabel: 'Añadir un gusto',
+                      hint: 'Ej.: chocolate negro',
+                      emptyMessage: 'Todavía no hay gustos guardados',
+                      errorMessage: 'No se pudieron cargar los gustos',
+                      loading: loadingPreferences,
+                      error: preferencesError,
+                      items: preferences,
+                      controller: preferenceController,
+                      onAdd: _addPreference,
+                      onRemove: (index) {
+                        setState(() => preferences.removeAt(index));
+                      },
+                      onRetry: _retryPreferences,
                     ),
-                    const SizedBox(height: 10),
-                    if (loadingPreferences)
-                      const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: CircularProgressIndicator(),
-                      )
-                    else if (preferencesError != null)
-                      Column(
-                        children: [
-                          Text(
-                            'No se pudieron cargar los gustos: $preferencesError',
-                            style: TextStyle(color: Colors.red.shade700),
-                          ),
-                          TextButton(
-                            onPressed: () {
-                              setState(() {
-                                loadingPreferences = true;
-                                preferencesError = null;
-                              });
-                              _loadPreferences(originalName);
-                            },
-                            child: const Text('Reintentar'),
-                          ),
-                        ],
-                      )
-                    else ...[
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: preferenceController,
-                              decoration: const InputDecoration(
-                                labelText: 'Añadir un gusto',
-                                hintText: 'Ej.: chocolate negro',
-                                border: OutlineInputBorder(),
-                              ),
-                              textInputAction: TextInputAction.done,
-                              onSubmitted: (_) => _addPreference(),
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Añadir gusto',
-                            icon: const Icon(Icons.add_circle_outline),
-                            onPressed: _addPreference,
-                          ),
-                        ],
-                      ),
-                      if (preferences.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 12),
-                          child: Text('Todavía no hay gustos guardados'),
-                        )
-                      else
-                        ...preferences.asMap().entries.map(
-                          (entry) => ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(entry.value),
-                            trailing: IconButton(
-                              tooltip: 'Eliminar gusto',
-                              icon: const Icon(Icons.close),
-                              onPressed: () {
-                                setState(() {
-                                  preferences.removeAt(entry.key);
-                                });
-                              },
-                            ),
-                          ),
-                        ),
-                    ],
+
+                    const SizedBox(height: 20),
+
+                    _buildItemEditor(
+                      title: 'Regalos pasados',
+                      itemLabel: 'Añadir un regalo',
+                      hint: 'Ej.: libro de cocina',
+                      emptyMessage: 'Todavía no hay regalos guardados',
+                      errorMessage: 'No se pudieron cargar los regalos',
+                      loading: loadingPastGifts,
+                      error: pastGiftsError,
+                      items: pastGifts,
+                      controller: pastGiftController,
+                      onAdd: _addPastGift,
+                      onRemove: (index) {
+                        setState(() => pastGifts.removeAt(index));
+                      },
+                      onRetry: _retryPastGifts,
+                    ),
 
                     const SizedBox(height: 25),
 
@@ -272,7 +368,9 @@ class _EditScreenState extends State<EditScreen> {
                         label: const Text("Actualizar"),
                         onPressed:
                             loadingPreferences ||
+                                loadingPastGifts ||
                                 preferencesError != null ||
+                                pastGiftsError != null ||
                                 saving
                             ? null
                             : () async {
@@ -289,6 +387,10 @@ class _EditScreenState extends State<EditScreen> {
                                         nameController.text,
                                         preferences,
                                       );
+                                  await firestoreService.saveBirthdayPastGifts(
+                                    nameController.text,
+                                    pastGifts,
+                                  );
                                   if (originalName != nameController.text) {
                                     await firestoreService
                                         .deleteBirthdayFirestore(originalName);
@@ -376,6 +478,7 @@ class _EditScreenState extends State<EditScreen> {
     nameController.dispose();
     birthdayController.dispose();
     preferenceController.dispose();
+    pastGiftController.dispose();
     super.dispose();
   }
 }

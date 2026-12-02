@@ -12,6 +12,8 @@ class _EditScreenState extends State<EditScreen> {
   // Controllers para los inputs
   final TextEditingController nameController = TextEditingController();
   final TextEditingController birthdayController = TextEditingController();
+  final TextEditingController preferenceController = TextEditingController();
+  final List<String> preferences = [];
 
   // Nombre original (para detectar cambios de ID)
   String originalName = '';
@@ -20,7 +22,10 @@ class _EditScreenState extends State<EditScreen> {
   final firestoreService = FirestoreService();
 
   bool initialized = false;
-  
+  bool loadingPreferences = true;
+  bool saving = false;
+  String? preferencesError;
+
   // Form key para validación
   final _formKey = GlobalKey<FormState>();
 
@@ -38,7 +43,48 @@ class _EditScreenState extends State<EditScreen> {
       originalName = argumentos['nombre'];
 
       initialized = true;
+      _loadPreferences(originalName);
     }
+  }
+
+  Future<void> _loadPreferences(String birthdayName) async {
+    try {
+      final loadedPreferences = await firestoreService.getBirthdayPreferences(
+        birthdayName,
+      );
+      if (mounted) {
+        setState(() {
+          preferences
+            ..clear()
+            ..addAll(loadedPreferences);
+          preferencesError = null;
+          loadingPreferences = false;
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          preferencesError = error.toString();
+          loadingPreferences = false;
+        });
+      }
+    }
+  }
+
+  void _addPreference() {
+    final preference = preferenceController.text.trim();
+    if (preference.isEmpty) return;
+
+    setState(() {
+      preferences.add(preference);
+      preferenceController.clear();
+    });
+  }
+
+  void _showSaveError(Object error) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('No se pudieron guardar los cambios: $error')),
+    );
   }
 
   @override
@@ -138,6 +184,85 @@ class _EditScreenState extends State<EditScreen> {
 
                     const SizedBox(height: 25),
 
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Gustos y preferencias',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    if (loadingPreferences)
+                      const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: CircularProgressIndicator(),
+                      )
+                    else if (preferencesError != null)
+                      Column(
+                        children: [
+                          Text(
+                            'No se pudieron cargar los gustos: $preferencesError',
+                            style: TextStyle(color: Colors.red.shade700),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              setState(() {
+                                loadingPreferences = true;
+                                preferencesError = null;
+                              });
+                              _loadPreferences(originalName);
+                            },
+                            child: const Text('Reintentar'),
+                          ),
+                        ],
+                      )
+                    else ...[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: preferenceController,
+                              decoration: const InputDecoration(
+                                labelText: 'Añadir un gusto',
+                                hintText: 'Ej.: chocolate negro',
+                                border: OutlineInputBorder(),
+                              ),
+                              textInputAction: TextInputAction.done,
+                              onSubmitted: (_) => _addPreference(),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Añadir gusto',
+                            icon: const Icon(Icons.add_circle_outline),
+                            onPressed: _addPreference,
+                          ),
+                        ],
+                      ),
+                      if (preferences.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 12),
+                          child: Text('Todavía no hay gustos guardados'),
+                        )
+                      else
+                        ...preferences.asMap().entries.map(
+                          (entry) => ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(entry.value),
+                            trailing: IconButton(
+                              tooltip: 'Eliminar gusto',
+                              icon: const Icon(Icons.close),
+                              onPressed: () {
+                                setState(() {
+                                  preferences.removeAt(entry.key);
+                                });
+                              },
+                            ),
+                          ),
+                        ),
+                    ],
+
+                    const SizedBox(height: 25),
+
                     // BOTÓN ACTUALIZAR
                     SizedBox(
                       width: double.infinity,
@@ -145,25 +270,39 @@ class _EditScreenState extends State<EditScreen> {
                       child: ElevatedButton.icon(
                         icon: const Icon(Icons.save),
                         label: const Text("Actualizar"),
-                        onPressed: () async {
-                          if (_formKey.currentState!.validate()) {
-                            // Si cambia el nombre, borramos el documento antiguo
-                            if (originalName != nameController.text) {
-                              await firestoreService
-                                  .deleteBirthdayFirestore(originalName);
-                            }
+                        onPressed:
+                            loadingPreferences ||
+                                preferencesError != null ||
+                                saving
+                            ? null
+                            : () async {
+                                if (!_formKey.currentState!.validate()) return;
 
-                            // Guardamos nuevo/actualizado
-                            await firestoreService.saveBirthday(
-                              nameController.text,
-                              birthdayController.text,
-                            );
+                                setState(() => saving = true);
+                                try {
+                                  await firestoreService.saveBirthday(
+                                    nameController.text,
+                                    birthdayController.text,
+                                  );
+                                  await firestoreService
+                                      .saveBirthdayPreferences(
+                                        nameController.text,
+                                        preferences,
+                                      );
+                                  if (originalName != nameController.text) {
+                                    await firestoreService
+                                        .deleteBirthdayFirestore(originalName);
+                                  }
 
-                            if (mounted) {
-                              Navigator.pop(context);
-                            }
-                          }
-                        },
+                                  if (!context.mounted) return;
+                                  Navigator.pop(context);
+                                } catch (error) {
+                                  if (mounted) {
+                                    setState(() => saving = false);
+                                    _showSaveError(error);
+                                  }
+                                }
+                              },
                       ),
                     ),
 
@@ -179,15 +318,22 @@ class _EditScreenState extends State<EditScreen> {
                           "Borrar",
                           style: TextStyle(color: Colors.red),
                         ),
-                        onPressed: () async {
-                          await firestoreService.deleteBirthdayFirestore(
-                            nameController.text,
-                          );
-
-                          if (mounted) {
-                            Navigator.pop(context);
-                          }
-                        },
+                        onPressed: saving
+                            ? null
+                            : () async {
+                                setState(() => saving = true);
+                                try {
+                                  await firestoreService
+                                      .deleteBirthdayFirestore(originalName);
+                                  if (!context.mounted) return;
+                                  Navigator.pop(context);
+                                } catch (error) {
+                                  if (mounted) {
+                                    setState(() => saving = false);
+                                    _showSaveError(error);
+                                  }
+                                }
+                              },
                       ),
                     ),
                   ],
@@ -205,22 +351,22 @@ class _EditScreenState extends State<EditScreen> {
     if (!regex.hasMatch(date)) {
       return false;
     }
-    
+
     final parts = date.split('-');
     final day = int.parse(parts[0]);
     final month = int.parse(parts[1]);
-    
+
     // Validar rangos válidos
     if (day < 1 || day > 31 || month < 1 || month > 12) {
       return false;
     }
-    
+
     // Validar días por mes
     final daysInMonth = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
     if (day > daysInMonth[month - 1]) {
       return false;
     }
-    
+
     return true;
   }
 
@@ -229,6 +375,7 @@ class _EditScreenState extends State<EditScreen> {
     // Liberamos memoria de los controllers
     nameController.dispose();
     birthdayController.dispose();
+    preferenceController.dispose();
     super.dispose();
   }
 }

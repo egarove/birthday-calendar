@@ -76,12 +76,71 @@ class FirestoreService {
   // Eliminar cumpleaños de Firestore
   Future<void> deleteBirthdayFirestore(String name) async {
     final uid = authentication.currentUser!.uid;
-    await firestore
+    final birthdayReference = firestore
         .collection('usuarios')
         .doc(uid)
         .collection('cumpleaños')
-        .doc(name)
-        .delete();
+        .doc(name);
+    final preferences = await birthdayReference
+        .collection('preferencias')
+        .get();
+    await _deletePreferenceDocuments(preferences.docs);
+    await birthdayReference.delete();
+  }
+
+  Future<List<String>> getBirthdayPreferences(String birthdayName) async {
+    final uid = authentication.currentUser!.uid;
+    final preferences = await firestore
+        .collection('usuarios')
+        .doc(uid)
+        .collection('cumpleaños')
+        .doc(birthdayName)
+        .collection('preferencias')
+        .get();
+
+    return preferences.docs
+        .map((document) => document.data()['gusto'])
+        .whereType<String>()
+        .toList();
+  }
+
+  Future<void> saveBirthdayPreferences(
+    String birthdayName,
+    List<String> preferences,
+  ) async {
+    final uid = authentication.currentUser!.uid;
+    final preferencesCollection = firestore
+        .collection('usuarios')
+        .doc(uid)
+        .collection('cumpleaños')
+        .doc(birthdayName)
+        .collection('preferencias');
+    final existingPreferences = await preferencesCollection.get();
+    await _deletePreferenceDocuments(existingPreferences.docs);
+
+    final gustos = preferences
+        .map((preference) => preference.trim())
+        .where((preference) => preference.isNotEmpty)
+        .toList();
+    for (var offset = 0; offset < gustos.length; offset += 450) {
+      final batch = firestore.batch();
+      for (final gusto in gustos.skip(offset).take(450)) {
+        batch.set(preferencesCollection.doc(), {'gusto': gusto});
+      }
+      await batch.commit();
+    }
+  }
+
+  Future<void> _deletePreferenceDocuments(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> preferences,
+  ) async {
+    for (var offset = 0; offset < preferences.length; offset += 450) {
+      final batch = firestore.batch();
+      for (final preference in preferences.skip(offset).take(450)) {
+        batch.delete(preference.reference);
+      }
+      await batch.commit();
+    }
   }
 
   // Registrar/actualizar la fecha de última visita del usuario actual

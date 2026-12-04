@@ -19,6 +19,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   // Future guardado para poder refrescar manualmente
   late Future<List> birthdaysFuture;
+  final TextEditingController searchController = TextEditingController();
+  String searchQuery = '';
 
   @override
   void initState() {
@@ -34,6 +36,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _setupNotifications();
   }
 
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
+
+  bool _matchesSearch(dynamic birthday) {
+    final query = searchQuery.trim().toLowerCase().replaceAll('-', '/');
+    if (query.isEmpty) return true;
+
+    final name = birthday['nombre'].toString().toLowerCase();
+    final date = birthday['cumpleaños']
+        .toString()
+        .replaceAll('-', '/')
+        .toLowerCase();
+    return name.contains(query) || date.contains(query);
+  }
+
   Future<void> _updateLastVisit() async {
     try {
       await firestoreService.updateLastVisit();
@@ -47,11 +67,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
       await notificationService.requestPermissions();
       final count = await notificationService.scheduleBirthdayNotifications();
       if (mounted) {
-        _showSnackBar('🔔 Se han programado $count notificaciones de cumpleaños');
+        _showSnackBar(
+          '🔔 Se han programado $count notificaciones de cumpleaños',
+        );
       }
     } catch (e) {
       if (mounted) {
-        _showSnackBar('⚠️ Error al programar notificaciones: $e', isError: true);
+        _showSnackBar(
+          '⚠️ Error al programar notificaciones: $e',
+          isError: true,
+        );
       }
     }
   }
@@ -72,7 +97,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       }
     } catch (e) {
       if (mounted) {
-        _showSnackBar('⚠️ Error al reprogramar notificaciones: $e', isError: true);
+        _showSnackBar(
+          '⚠️ Error al reprogramar notificaciones: $e',
+          isError: true,
+        );
       }
     }
   }
@@ -110,7 +138,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         actions: [
           //boton para cerrar sesion y borrar notificaciones
           IconButton(
-            icon: const Icon(Icons.logout, color: AppTheme.backgroundColor,),
+            icon: const Icon(Icons.logout, color: AppTheme.backgroundColor),
             tooltip: 'Cerrar sesión',
             onPressed: () async {
               // Limpiar todas las notificaciones al cerrar sesión para evitar fugas de datos
@@ -133,92 +161,122 @@ class _DashboardScreenState extends State<DashboardScreen> {
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
-
-          // FUTURE BUILDER: carga datos de Firestore
-          child: FutureBuilder(
-            future: birthdaysFuture,
-            builder: (context, snapshot) {
-
-              // Estado de carga
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator());
-              }
-
-              // Error en Firestore
-              if (snapshot.hasError) {
-                return Center(
-                  child: Text('Error: ${snapshot.error}'),
-                );
-              }
-
-              // Lista vacía
-              if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                return const Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.center, //posicion de los hijos Text
-                    children: [
-                      Icon(Icons.cake_rounded, size: 72, color: AppTheme.primaryColor),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'No tienes cumpleaños registrados',
-                        style: TextStyle(
-                          fontSize: 16,
-                          color: AppTheme.primaryColor,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Pulsa el botón + para registar un cumpleaños!',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppTheme.primaryColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }
-
-              // LISTA DE CUMPLEAÑOS
-              return ListView.builder(
-                itemCount: snapshot.data!.length,
-
-                itemBuilder: (context, index) {
-                  final birthday = snapshot.data![index];
-
-                  return GestureDetector(
-                    onTap: () async {
-                      // Navegamos a editar y cuando vuelva refrescamos datos
-                      await Navigator.pushNamed(
-                        context,
-                        'edit',
-                        arguments: birthday,
-                      );
-
-                      // refresca datos al volver (despues de editar o insertar)
-                      refreshBirthdays();
-                    },
-
-                    // TARJETA 
-                    child: Card(                      
-                      elevation: 10,
-                      margin: const EdgeInsets.only(bottom: 10, right: 20, left: 20, top: 10),
-
-                      child: ListTile(
-                        title: Text(birthday['nombre']),
-
-                        subtitle: Text(
-                          birthday['cumpleaños'].toString(),
-                        ),
-
-                        trailing: const Icon(Icons.edit),
-                      ),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 12, bottom: 8),
+                child: TextField(
+                  controller: searchController,
+                  onChanged: (value) => setState(() => searchQuery = value),
+                  decoration: InputDecoration(
+                    hintText: 'Buscar por nombre o fecha (dd/mm)',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: searchQuery.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Limpiar búsqueda',
+                            icon: const Icon(Icons.clear),
+                            onPressed: () {
+                              searchController.clear();
+                              setState(() => searchQuery = '');
+                            },
+                          ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                  );
-                },
-              );
-            },
+                  ),
+                ),
+              ),
+              Expanded(
+                // FUTURE BUILDER: carga datos de Firestore
+                child: FutureBuilder(
+                  future: birthdaysFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+
+                    if (snapshot.hasError) {
+                      return Center(child: Text('Error: ${snapshot.error}'));
+                    }
+
+                    final birthdays = snapshot.data ?? [];
+                    if (birthdays.isEmpty) {
+                      return const Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.cake_rounded,
+                              size: 72,
+                              color: AppTheme.primaryColor,
+                            ),
+                            SizedBox(height: 16),
+                            Text(
+                              'No tienes cumpleaños registrados',
+                              style: TextStyle(
+                                fontSize: 16,
+                                color: AppTheme.primaryColor,
+                              ),
+                            ),
+                            SizedBox(height: 8),
+                            Text(
+                              'Pulsa el botón + para registar un cumpleaños!',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: AppTheme.primaryColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+
+                    final filteredBirthdays = birthdays
+                        .where(_matchesSearch)
+                        .toList();
+                    if (filteredBirthdays.isEmpty) {
+                      return const Center(
+                        child: Text('No se encontraron cumpleaños'),
+                      );
+                    }
+
+                    return ListView.builder(
+                      itemCount: filteredBirthdays.length,
+                      itemBuilder: (context, index) {
+                        final birthday = filteredBirthdays[index];
+
+                        return GestureDetector(
+                          onTap: () async {
+                            await Navigator.pushNamed(
+                              context,
+                              'edit',
+                              arguments: birthday,
+                            );
+                            refreshBirthdays();
+                          },
+                          child: Card(
+                            elevation: 10,
+                            margin: const EdgeInsets.only(
+                              bottom: 10,
+                              right: 20,
+                              left: 20,
+                              top: 10,
+                            ),
+                            child: ListTile(
+                              title: Text(birthday['nombre']),
+                              subtitle: Text(birthday['cumpleaños'].toString()),
+                              trailing: const Icon(Icons.edit),
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
         ),
       ),

@@ -12,6 +12,21 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
+  static const _monthNames = [
+    'Enero',
+    'Febrero',
+    'Marzo',
+    'Abril',
+    'Mayo',
+    'Junio',
+    'Julio',
+    'Agosto',
+    'Septiembre',
+    'Octubre',
+    'Noviembre',
+    'Diciembre',
+  ];
+
   // Servicios
   final authService = AuthService();
   final firestoreService = FirestoreService();
@@ -54,6 +69,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
         .replaceAll('-', '/')
         .toLowerCase();
     return name.contains(query) || date.contains(query);
+  }
+
+  // Calcula la próxima fecha sin que la hora actual haga parecer pasado el día de hoy.
+  DateTime _nextBirthdayDate(dynamic birthday) {
+    final parts = birthday['cumpleaños'].toString().split('-');
+    final day = int.parse(parts[0]);
+    final month = int.parse(parts[1]);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    var nextBirthday = DateTime(now.year, month, day);
+
+    if (nextBirthday.isBefore(today)) {
+      nextBirthday = DateTime(now.year + 1, month, day);
+    }
+
+    return nextBirthday;
   }
 
   Future<void> _updateLastVisit() async {
@@ -243,6 +274,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       );
                     }
 
+                    // La fecha más próxima se calcula sobre todos los contactos,
+                    // aunque la búsqueda muestre solo una parte de ellos.
+                    final closestBirthdayDate = birthdays
+                        .map(_nextBirthdayDate)
+                        .reduce(
+                          (first, second) =>
+                              first.isBefore(second) ? first : second,
+                        );
+
                     // El filtro se aplica en memoria sobre la lista ya cargada.
                     final filteredBirthdays = birthdays
                         .where(_matchesSearch)
@@ -253,36 +293,80 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       );
                     }
 
-                    return ListView.builder(
-                      itemCount: filteredBirthdays.length,
-                      itemBuilder: (context, index) {
-                        final birthday = filteredBirthdays[index];
+                    final sortedBirthdays = filteredBirthdays.toList()
+                      ..sort(
+                        (first, second) =>
+                            _nextBirthdayDate(first)
+                                .compareTo(_nextBirthdayDate(second)),
+                      );
 
-                        return GestureDetector(
-                          onTap: () async {
-                            await Navigator.pushNamed(
-                              context,
-                              'edit',
-                              arguments: birthday,
-                            );
-                            refreshBirthdays();
-                          },
-                          child: Card(
-                            elevation: 10,
-                            margin: const EdgeInsets.only(
-                              bottom: 10,
-                              right: 20,
-                              left: 20,
-                              top: 10,
-                            ),
-                            child: ListTile(
-                              title: Text(birthday['nombre']),
-                              subtitle: Text(birthday['cumpleaños'].toString()),
-                              trailing: const Icon(Icons.edit),
+                    // Agrupa por mes de nacimiento conservando el orden de próximas fechas.
+                    final birthdaysByMonth = <int, List<dynamic>>{};
+                    for (final birthday in sortedBirthdays) {
+                      final birthMonth = int.parse(
+                        birthday['cumpleaños'].toString().split('-')[1],
+                      );
+                      birthdaysByMonth
+                          .putIfAbsent(birthMonth, () => [])
+                          .add(birthday);
+                    }
+
+                    return ListView(
+                      children: [
+                        for (final monthGroup in birthdaysByMonth.entries) ...[
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+                            child: Text(
+                              _monthNames[monthGroup.key - 1],
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    color: AppTheme.primaryColor,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                             ),
                           ),
-                        );
-                      },
+                          for (final birthday in monthGroup.value)
+                            GestureDetector(
+                              onTap: () async {
+                                await Navigator.pushNamed(
+                                  context,
+                                  'edit',
+                                  arguments: birthday,
+                                );
+                                refreshBirthdays();
+                              },
+                              child: Card(
+                                color:
+                                    _nextBirthdayDate(birthday) ==
+                                        closestBirthdayDate
+                                    ? Color.lerp(
+                                        Theme.of(context).cardColor,
+                                        AppTheme.primaryColor,
+                                        0.08,
+                                      )
+                                    : null,
+                                elevation:
+                                    _nextBirthdayDate(birthday) ==
+                                        closestBirthdayDate
+                                    ? 12
+                                    : 10,
+                                margin: const EdgeInsets.only(
+                                  bottom: 10,
+                                  right: 20,
+                                  left: 20,
+                                  top: 10,
+                                ),
+                                child: ListTile(
+                                  title: Text(birthday['nombre']),
+                                  subtitle: Text(
+                                    birthday['cumpleaños'].toString(),
+                                  ),
+                                  trailing: const Icon(Icons.edit),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ],
                     );
                   },
                 ),

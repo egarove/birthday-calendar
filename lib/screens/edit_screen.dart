@@ -1,5 +1,9 @@
+import 'dart:async';
+import 'dart:developer' as developer;
+
 import 'package:flutter/material.dart';
 import 'package:birthday_calendar/services/firestore_services.dart';
+import 'package:birthday_calendar/services/gift_recommendation_service.dart';
 
 class EditScreen extends StatefulWidget {
   const EditScreen({super.key});
@@ -22,13 +26,16 @@ class _EditScreenState extends State<EditScreen> {
 
   // Service de Firestore
   final firestoreService = FirestoreService();
+  final giftRecommendationService = GiftRecommendationService();
 
   bool initialized = false;
   bool loadingPreferences = true;
   bool loadingPastGifts = true;
   bool saving = false;
+  bool predictingGift = false;
   String? preferencesError;
   String? pastGiftsError;
+  String? giftRecommendation;
 
   // Form key para validación
   final _formKey = GlobalKey<FormState>();
@@ -106,6 +113,7 @@ class _EditScreenState extends State<EditScreen> {
     setState(() {
       preferences.add(preference);
       preferenceController.clear();
+      giftRecommendation = null;
     });
   }
 
@@ -116,7 +124,53 @@ class _EditScreenState extends State<EditScreen> {
     setState(() {
       pastGifts.add(gift);
       pastGiftController.clear();
+      giftRecommendation = null;
     });
+  }
+
+  Future<void> _predictGift() async {
+    if (preferences.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Añade al menos un gusto para predecir un regalo.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      predictingGift = true;
+      giftRecommendation = null;
+    });
+
+    try {
+      final recommendation = await giftRecommendationService.recommendGift(
+        preferences: preferences,
+        pastGifts: pastGifts,
+      );
+      if (mounted) {
+        setState(() => giftRecommendation = recommendation);
+      }
+    } catch (error, stackTrace) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('No se pudo predecir un regalo: $error'),
+            duration: const Duration(seconds: 6),
+          ),
+        );
+      } else {
+        developer.log(
+          'Falló la recomendación local de un regalo.',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => predictingGift = false);
+      }
+    }
   }
 
   void _retryPreferences() {
@@ -333,7 +387,10 @@ class _EditScreenState extends State<EditScreen> {
                       controller: preferenceController,
                       onAdd: _addPreference,
                       onRemove: (index) {
-                        setState(() => preferences.removeAt(index));
+                        setState(() {
+                          preferences.removeAt(index);
+                          giftRecommendation = null;
+                        });
                       },
                       onRetry: _retryPreferences,
                     ),
@@ -352,10 +409,70 @@ class _EditScreenState extends State<EditScreen> {
                       controller: pastGiftController,
                       onAdd: _addPastGift,
                       onRemove: (index) {
-                        setState(() => pastGifts.removeAt(index));
+                        setState(() {
+                          pastGifts.removeAt(index);
+                          giftRecommendation = null;
+                        });
                       },
                       onRetry: _retryPastGifts,
                     ),
+
+                    const SizedBox(height: 25),
+
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: OutlinedButton.icon(
+                        icon: predictingGift
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.card_giftcard),
+                        label: Text(
+                          predictingGift
+                              ? 'Cargando modelo y prediciendo...'
+                              : 'Predecir regalo',
+                        ),
+                        onPressed:
+                            predictingGift ||
+                                loadingPreferences ||
+                                loadingPastGifts ||
+                                preferencesError != null ||
+                                pastGiftsError != null
+                            ? null
+                            : _predictGift,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'La primera vez se descargará un modelo de unos 491 MB. '
+                      'Después, las recomendaciones se generan en el dispositivo.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12),
+                    ),
+                    if (giftRecommendation != null) ...[
+                      const SizedBox(height: 12),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Regalo recomendado',
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(giftRecommendation!),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
 
                     const SizedBox(height: 25),
 
@@ -474,6 +591,18 @@ class _EditScreenState extends State<EditScreen> {
 
   @override
   void dispose() {
+    unawaited(
+      giftRecommendationService.dispose().catchError((
+        Object error,
+        StackTrace stackTrace,
+      ) {
+        developer.log(
+          'No se pudo liberar el modelo local.',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }),
+    );
     // Liberamos memoria de los controllers
     nameController.dispose();
     birthdayController.dispose();

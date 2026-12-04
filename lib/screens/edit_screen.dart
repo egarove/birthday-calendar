@@ -4,6 +4,7 @@ import 'dart:developer' as developer;
 import 'package:flutter/material.dart';
 import 'package:birthday_calendar/services/firestore_services.dart';
 import 'package:birthday_calendar/services/gift_recommendation_service.dart';
+import 'package:birthday_calendar/theme/app_theme.dart';
 
 class EditScreen extends StatefulWidget {
   const EditScreen({super.key});
@@ -40,14 +41,21 @@ class _EditScreenState extends State<EditScreen> {
   // Form key para validación
   final _formKey = GlobalKey<FormState>();
 
+  String _initials(String value) {
+    final parts = value
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty);
+    return parts.take(2).map((part) => part[0].toUpperCase()).join();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
 
     // Inicializamos solo una vez los datos recibidos por navegación
     if (!initialized) {
-      final Map argumentos =
-          ModalRoute.of(context)!.settings.arguments as Map;
+      final Map argumentos = ModalRoute.of(context)!.settings.arguments as Map;
 
       // Las preferencias y regalos están en subcolecciones identificadas por
       // el nombre original, que también permite borrar el documento anterior.
@@ -87,8 +95,9 @@ class _EditScreenState extends State<EditScreen> {
 
   Future<void> _loadPastGifts(String birthdayName) async {
     try {
-      final loadedGifts =
-          await firestoreService.getBirthdayPastGifts(birthdayName);
+      final loadedGifts = await firestoreService.getBirthdayPastGifts(
+        birthdayName,
+      );
       if (mounted) {
         setState(() {
           pastGifts
@@ -209,7 +218,13 @@ class _EditScreenState extends State<EditScreen> {
       children: [
         Align(
           alignment: Alignment.centerLeft,
-          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              color: AppTheme.textColor,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ),
         const SizedBox(height: 10),
         if (loading)
@@ -224,10 +239,7 @@ class _EditScreenState extends State<EditScreen> {
                 '$errorMessage: $error',
                 style: TextStyle(color: Colors.red.shade700),
               ),
-              TextButton(
-                onPressed: onRetry,
-                child: const Text('Reintentar'),
-              ),
+              TextButton(onPressed: onRetry, child: const Text('Reintentar')),
             ],
           )
         else ...[
@@ -253,20 +265,39 @@ class _EditScreenState extends State<EditScreen> {
             ],
           ),
           if (items.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text(emptyMessage),
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                border: Border.all(color: AppTheme.borderColor),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                emptyMessage,
+                style: const TextStyle(color: AppTheme.mutedTextColor),
+              ),
             )
           else
-            ...items.asMap().entries.map(
-              (entry) => ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(entry.value),
-                trailing: IconButton(
-                  tooltip: 'Eliminar',
-                  icon: const Icon(Icons.close),
-                  onPressed: () => onRemove(entry.key),
-                ),
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: items.asMap().entries.map((entry) {
+                  const chipColors = [
+                    AppTheme.softBlueColor,
+                    Color(0xFFFFE6A6),
+                    AppTheme.softMintColor,
+                    AppTheme.softPurpleColor,
+                  ];
+                  return InputChip(
+                    label: Text(entry.value),
+                    backgroundColor: chipColors[entry.key % chipColors.length],
+                    side: BorderSide.none,
+                    onDeleted: () => onRemove(entry.key),
+                  );
+                }).toList(),
               ),
             ),
         ],
@@ -286,59 +317,44 @@ class _EditScreenState extends State<EditScreen> {
       // AppBar simple y limpia
       appBar: AppBar(
         title: const Text('Editar cumpleaños'),
-        centerTitle: true,
+        centerTitle: false,
       ),
 
-      // Fondo con padding general
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        padding: const EdgeInsets.all(20),
-
-        // Fondo suave en vez de rojo (más UX friendly)
-        decoration: BoxDecoration(
-          color: Colors.grey.shade100,
-        ),
-
-        // Centra la card en pantalla
+        color: AppTheme.backgroundColor,
         child: Center(
-          child: SingleChildScrollView(
-            child: Container(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.08),
-                    blurRadius: 20,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
-              ),
-
-              // CONTENIDO DEL FORMULARIO
               child: Form(
                 key: _formKey,
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
-                      "Editar cumpleaños",
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
+                    Center(
+                      child: CircleAvatar(
+                        radius: 28,
+                        backgroundColor: AppTheme.softPurpleColor,
+                        child: Text(
+                          _initials(originalName),
+                          style: const TextStyle(
+                            color: AppTheme.textColor,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                     ),
-
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 24),
 
                     // INPUT NOMBRE
                     TextFormField(
                       controller: nameController,
                       decoration: const InputDecoration(
                         labelText: "Nombre",
-                        prefixIcon: Icon(Icons.person),
                         border: OutlineInputBorder(),
                       ),
                       validator: (value) {
@@ -361,7 +377,6 @@ class _EditScreenState extends State<EditScreen> {
                         labelText: "Cumpleaños",
                         hintText: "01-12",
                         helperText: "Formato día-mes (dd-mm)",
-                        prefixIcon: Icon(Icons.cake),
                         border: OutlineInputBorder(),
                       ),
                       validator: (value) {
@@ -424,7 +439,7 @@ class _EditScreenState extends State<EditScreen> {
                     SizedBox(
                       width: double.infinity,
                       height: 50,
-                      child: OutlinedButton.icon(
+                      child: ElevatedButton.icon(
                         icon: predictingGift
                             ? const SizedBox(
                                 width: 18,

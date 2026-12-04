@@ -12,6 +12,13 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
+  static const _avatarColors = [
+    AppTheme.softPeachColor,
+    AppTheme.softBlueColor,
+    AppTheme.softMintColor,
+    AppTheme.softPurpleColor,
+  ];
+
   static const _monthNames = [
     'Enero',
     'Febrero',
@@ -85,6 +92,79 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
 
     return nextBirthday;
+  }
+
+  String _initials(String value) {
+    final parts = value
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty);
+    return parts.take(2).map((part) => part[0].toUpperCase()).join();
+  }
+
+  Widget _buildBirthdayCard(dynamic birthday, DateTime closestBirthdayDate) {
+    final name = birthday['nombre'].toString();
+    final birthdayDate = birthday['cumpleaños'].toString();
+    final birthMonth = int.parse(birthdayDate.split('-')[1]);
+    final isClosest = _nextBirthdayDate(birthday) == closestBirthdayDate;
+
+    return GestureDetector(
+      onTap: () async {
+        await Navigator.pushNamed(context, 'edit', arguments: birthday);
+        refreshBirthdays();
+      },
+      child: Card(
+        color: isClosest ? AppTheme.softRedColor : Colors.white,
+        elevation: isClosest ? 2 : 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+            color: isClosest ? AppTheme.primaryColor : AppTheme.borderColor,
+            width: isClosest ? 1 : 0.8,
+          ),
+        ),
+        margin: const EdgeInsets.only(bottom: 8, right: 4, left: 4, top: 4),
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 3,
+          ),
+          leading: CircleAvatar(
+            radius: 21,
+            backgroundColor: isClosest
+                ? AppTheme.primaryColor
+                : _avatarColors[(birthMonth - 1) % _avatarColors.length],
+            child: Text(
+              _initials(name),
+              style: TextStyle(
+                color: isClosest ? Colors.white : AppTheme.textColor,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          title: Text(
+            name,
+            style: TextStyle(
+              color: isClosest ? AppTheme.primaryColor : AppTheme.textColor,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          subtitle: Text(
+            birthdayDate,
+            style: const TextStyle(
+              color: AppTheme.mutedTextColor,
+              fontSize: 12,
+            ),
+          ),
+          trailing: Icon(
+            Icons.edit_outlined,
+            color: isClosest ? AppTheme.primaryColor : AppTheme.mutedTextColor,
+            size: 19,
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _updateLastVisit() async {
@@ -167,10 +247,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
       // APP BAR PRINCIPAL
       appBar: AppBar(
         automaticallyImplyLeading: false,
+        backgroundColor: AppTheme.backgroundColor,
+        foregroundColor: AppTheme.textColor,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
         title: const Text(
           'Mis cumpleaños',
           style: TextStyle(
-            color: AppTheme.backgroundColor,
+            color: AppTheme.textColor,
+            fontSize: 22,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -179,7 +264,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         actions: [
           //boton para cerrar sesion y borrar notificaciones
           IconButton(
-            icon: const Icon(Icons.logout, color: AppTheme.backgroundColor),
+            icon: const Icon(Icons.logout, color: AppTheme.textColor),
             tooltip: 'Cerrar sesión',
             onPressed: () async {
               // Limpiar todas las notificaciones al cerrar sesión para evitar fugas de datos
@@ -201,17 +286,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
       // CUERPO PRINCIPAL
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+          padding: const EdgeInsets.symmetric(horizontal: 18),
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.only(top: 12, bottom: 8),
+                padding: const EdgeInsets.only(top: 4, bottom: 10),
                 child: TextField(
                   controller: searchController,
                   onChanged: (value) => setState(() => searchQuery = value),
                   decoration: InputDecoration(
                     hintText: 'Buscar por nombre o fecha (dd/mm)',
-                    prefixIcon: const Icon(Icons.search),
+                    prefixIcon: const Icon(
+                      Icons.search,
+                      color: AppTheme.mutedTextColor,
+                    ),
                     suffixIcon: searchQuery.isEmpty
                         ? null
                         : IconButton(
@@ -317,54 +405,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           Padding(
                             padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
                             child: Text(
-                              _monthNames[monthGroup.key - 1],
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(
-                                    color: AppTheme.primaryColor,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                              _monthNames[monthGroup.key - 1].toUpperCase(),
+                              style: const TextStyle(
+                                color: AppTheme.mutedTextColor,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.8,
+                              ),
                             ),
                           ),
                           for (final birthday in monthGroup.value)
-                            GestureDetector(
-                              onTap: () async {
-                                await Navigator.pushNamed(
-                                  context,
-                                  'edit',
-                                  arguments: birthday,
-                                );
-                                refreshBirthdays();
-                              },
-                              child: Card(
-                                color:
-                                    _nextBirthdayDate(birthday) ==
-                                        closestBirthdayDate
-                                    ? Color.lerp(
-                                        Theme.of(context).cardColor,
-                                        AppTheme.primaryColor,
-                                        0.08,
-                                      )
-                                    : null,
-                                elevation:
-                                    _nextBirthdayDate(birthday) ==
-                                        closestBirthdayDate
-                                    ? 12
-                                    : 10,
-                                margin: const EdgeInsets.only(
-                                  bottom: 10,
-                                  right: 20,
-                                  left: 20,
-                                  top: 10,
-                                ),
-                                child: ListTile(
-                                  title: Text(birthday['nombre']),
-                                  subtitle: Text(
-                                    birthday['cumpleaños'].toString(),
-                                  ),
-                                  trailing: const Icon(Icons.edit),
-                                ),
-                              ),
-                            ),
+                            _buildBirthdayCard(birthday, closestBirthdayDate),
                         ],
                       ],
                     );
@@ -386,9 +437,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           refreshBirthdays();
         },
 
-        backgroundColor: AppTheme.primaryColor,
+        backgroundColor: AppTheme.accentYellowColor,
+        foregroundColor: AppTheme.textColor,
         tooltip: 'Nuevo cumpleaños',
-        child: const Icon(Icons.add, color: Colors.white),
+        child: const Icon(Icons.add),
       ),
     );
   }

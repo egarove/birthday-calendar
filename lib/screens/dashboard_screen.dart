@@ -42,6 +42,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.dispose();
   }
 
+  // Las fechas se guardan como dd-mm; se unifican los separadores para aceptar
+  // tanto dd-mm como dd/mm en la búsqueda.
   bool _matchesSearch(dynamic birthday) {
     final query = searchQuery.trim().toLowerCase().replaceAll('-', '/');
     if (query.isEmpty) return true;
@@ -65,7 +67,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _setupNotifications() async {
     try {
       await notificationService.requestPermissions();
-      final count = await notificationService.scheduleBirthdayNotifications();
+      // Reutiliza la misma lectura que alimenta la lista del dashboard.
+      final birthdays = await birthdaysFuture;
+      final count = await notificationService.scheduleBirthdayNotifications(
+        birthdays,
+      );
       if (mounted) {
         _showSnackBar(
           '🔔 Se han programado $count notificaciones de cumpleaños',
@@ -83,15 +89,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   /// Refresca los datos desde Firestore y reprograma las notificaciones locales
   void refreshBirthdays() {
+    final refreshedBirthdays = firestoreService.getBirthdays();
     setState(() {
-      birthdaysFuture = firestoreService.getBirthdays();
+      birthdaysFuture = refreshedBirthdays;
     });
-    _rescheduleNotifications();
+    _rescheduleNotifications(refreshedBirthdays);
   }
 
-  Future<void> _rescheduleNotifications() async {
+  Future<void> _rescheduleNotifications(Future<List> birthdaysLoad) async {
     try {
-      final count = await notificationService.scheduleBirthdayNotifications();
+      final birthdays = await birthdaysLoad;
+      final count = await notificationService.scheduleBirthdayNotifications(
+        birthdays,
+      );
       if (mounted) {
         _showSnackBar('🔔 Se han actualizado $count notificaciones');
       }
@@ -233,6 +243,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       );
                     }
 
+                    // El filtro se aplica en memoria sobre la lista ya cargada.
                     final filteredBirthdays = birthdays
                         .where(_matchesSearch)
                         .toList();

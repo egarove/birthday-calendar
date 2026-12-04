@@ -4,7 +4,6 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:flutter_timezone/flutter_timezone.dart';
-import 'package:birthday_calendar/services/firestore_services.dart';
 
 class NotificationService {
   // Singleton pattern
@@ -94,17 +93,13 @@ class NotificationService {
     iOS: DarwinNotificationDetails(),
   );
 
-  /// Recupera los cumpleaños desde Firestore y programa las notificaciones.
+  /// Programa las notificaciones para los cumpleaños ya cargados por la pantalla.
   /// Devuelve el número de notificaciones programadas exitosamente.
-  Future<int> scheduleBirthdayNotifications() async {
+  Future<int> scheduleBirthdayNotifications(List birthdays) async {
     await initialize();
 
     // Cancelar todas las notificaciones previamente programadas para evitar duplicados
     await _localNotifications.cancelAll();
-
-    // Obtener lista de cumpleaños de Firestore
-    final firestoreService = FirestoreService();
-    final List birthdays = await firestoreService.getBirthdays();
 
     if (birthdays.isEmpty) return 0;
 
@@ -211,7 +206,7 @@ class NotificationService {
           await _localNotifications.zonedSchedule(
             notificationIdBefore,
             '¡Mañana es el cumpleaños de $name! 🎁',
-            '¿Le has comprado ya un regalo? No te olvides de felicitarle mañana.',
+            '¿Le has comprado ya un regalo? Puedo ayudarte con eso. No te olvides de felicitarle mañana.',
             dayBeforeDate,
             _birthdayNotificationDetails,
             androidScheduleMode: androidScheduleMode,

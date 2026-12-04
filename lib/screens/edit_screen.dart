@@ -49,6 +49,8 @@ class _EditScreenState extends State<EditScreen> {
       final Map argumentos =
           ModalRoute.of(context)!.settings.arguments as Map;
 
+      // Las preferencias y regalos están en subcolecciones identificadas por
+      // el nombre original, que también permite borrar el documento anterior.
       nameController.text = argumentos['nombre'];
       birthdayController.text = argumentos['cumpleaños'];
       originalName = argumentos['nombre'];
@@ -508,6 +510,8 @@ class _EditScreenState extends State<EditScreen> {
                                     nameController.text,
                                     pastGifts,
                                   );
+                                  // El nombre también es la clave del documento:
+                                  // al cambiarlo, se crea el nuevo y se elimina el anterior.
                                   if (originalName != nameController.text) {
                                     await firestoreService
                                         .deleteBirthdayFirestore(originalName);
@@ -580,6 +584,7 @@ class _EditScreenState extends State<EditScreen> {
       return false;
     }
 
+    // Se permite el 29 de febrero porque los cumpleaños se repiten cada año.
     // Validar días por mes
     final daysInMonth = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
     if (day > daysInMonth[month - 1]) {
@@ -591,6 +596,8 @@ class _EditScreenState extends State<EditScreen> {
 
   @override
   void dispose() {
+    // La liberación del modelo es asíncrona; se registran errores sin bloquear
+    // la salida de esta pantalla.
     unawaited(
       giftRecommendationService.dispose().catchError((
         Object error,

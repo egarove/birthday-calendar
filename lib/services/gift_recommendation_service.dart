@@ -30,6 +30,8 @@ class GiftRecommendationService {
     }
     final cleanPastGifts = _cleanItems(pastGifts);
 
+    // El contador permite esperar a que terminen las inferencias antes de cerrar
+    // el modelo compartido.
     _activeRequests++;
     if (_activeRequests == 1) {
       _activeRequestsFinished = Completer<void>();
@@ -39,6 +41,7 @@ class GiftRecommendationService {
       final engine = await _getEngine();
       final prompt = _buildPrompt(cleanPreferences, cleanPastGifts);
 
+      // Si la primera sugerencia repite un regalo pasado, se pide una alternativa.
       for (var attempt = 0; attempt < 2; attempt++) {
         final response = (await engine.create(
           [
@@ -85,6 +88,7 @@ class GiftRecommendationService {
   Future<LlamaEngine> _getEngine() async {
     if (_engine != null) return _engine!;
 
+    // Las llamadas simultáneas comparten la misma carga del modelo.
     final loading = _loadingEngine ??= _loadEngine();
     try {
       return await loading;
@@ -130,6 +134,7 @@ class GiftRecommendationService {
     final normalizedSuggestion = _normalize(giftName);
     if (normalizedSuggestion.isEmpty) return true;
 
+    // La coincidencia parcial también detecta variantes cercanas del mismo regalo.
     return pastGifts.any((pastGift) {
       final normalizedPastGift = _normalize(pastGift);
       return normalizedPastGift.isNotEmpty &&
@@ -166,6 +171,7 @@ class GiftRecommendationService {
   }
 
   Future<void> _disposeEngine() async {
+    // No se libera el motor mientras haya una recomendación usándolo.
     if (_activeRequests > 0) {
       await _activeRequestsFinished!.future;
     }

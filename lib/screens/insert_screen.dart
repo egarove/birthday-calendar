@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:birthday_calendar/services/firestore_services.dart';
 import 'package:birthday_calendar/theme/app_theme.dart';
+import 'package:birthday_calendar/widgets/celebration_button.dart';
 
 class InsertScreen extends StatefulWidget {
   const InsertScreen({super.key});
@@ -85,27 +86,22 @@ class _InsertScreenState extends State<InsertScreen> {
                       const SizedBox(height: 22),
 
                       // BOTÓN GUARDAR
-                      SizedBox(
-                        width: double.infinity,
-                        height: 54,
-                        child: ElevatedButton.icon(
-                          icon: const Icon(Icons.add),
-                          label: const Text('Añadir cumpleaños'),
-                          onPressed: () async {
-                            if (_formKey.currentState!.validate()) {
-                              // Guardamos en Firestore
-                              await firestoreService.saveBirthday(
-                                nameController.text,
-                                birthdayController.text,
-                              );
+                      CelebrationButton(
+                        onPressed: () async {
+                          if (_formKey.currentState!.validate()) {
+                            // Guardamos en Firestore
+                            await firestoreService.saveBirthday(
+                              nameController.text,
+                              birthdayController.text,
+                            );
 
-                              // Volvemos atrás
-                              if (context.mounted) {
-                                Navigator.pop(context);
-                              }
+                            // Volvemos atrás
+                            if (context.mounted) {
+                              Navigator.pop(context);
                             }
-                          },
-                        ),
+                          }
+                        },
+                        child: const Text('Añadir cumpleaños'),
                       ),
                     ],
                   ),

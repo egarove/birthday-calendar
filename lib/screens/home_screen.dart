@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:birthday_calendar/theme/app_theme.dart';
+import 'package:birthday_calendar/widgets/celebration_button.dart';
 import 'package:birthday_calendar/widgets/celebration_header.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -56,13 +57,9 @@ class HomeScreen extends StatelessWidget {
                       ),
                     ),
                     const Spacer(flex: 3),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 54,
-                      child: ElevatedButton(
-                        onPressed: () => Navigator.pushNamed(context, 'login'),
-                        child: const Text('Iniciar sesión'),
-                      ),
+                    CelebrationButton(
+                      onPressed: () => Navigator.pushNamed(context, 'login'),
+                      child: const Text('Iniciar sesión'),
                     ),
                     const SizedBox(height: 10),
                     SizedBox(
@@ -73,9 +70,7 @@ class HomeScreen extends StatelessWidget {
                           foregroundColor: AppTheme.textColor,
                           backgroundColor: Colors.white,
                           side: const BorderSide(color: AppTheme.borderColor),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(18),
-                          ),
+                          shape: const StadiumBorder(),
                         ),
                         onPressed: () =>
                             Navigator.pushNamed(context, 'register'),

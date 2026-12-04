@@ -9,6 +9,8 @@ class AppTheme {
   static const textColor = Color(0xFF2D1A36);
   static const mutedTextColor = Color(0xFF756779);
   static const borderColor = Color(0xFFEBD4C4);
+  static const buttonShadowColor = Color(0xFF9E2632);
+  static const mutedButtonColor = Color(0xFFBAAEB0);
   static const accentYellowColor = Color(0xFFFFC42E);
   static const softRedColor = Color(0xFFFBE4E5);
   static const softPurpleColor = Color(0xFFE2D4FF);
@@ -76,10 +78,17 @@ class AppTheme {
           backgroundColor: primaryColor,
           foregroundColor: Colors.white,
           elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-          ),
+          shape: const StadiumBorder(),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700),
           padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 24),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: textColor,
+          backgroundColor: Colors.white,
+          side: const BorderSide(color: borderColor),
+          shape: const StadiumBorder(),
         ),
       ),
       textTheme: const TextTheme(

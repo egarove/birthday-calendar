@@ -1,5 +1,6 @@
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:birthday_calendar/theme/app_theme.dart';
+import 'package:birthday_calendar/widgets/celebration_button.dart';
 import 'package:birthday_calendar/widgets/celebration_header.dart';
 import 'package:flutter/material.dart';
 import 'package:birthday_calendar/services/authentication_services.dart';
@@ -152,48 +153,48 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                         const SizedBox(height: 8),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 52,
-                          child: _isLoading
-                              ? const Center(child: CircularProgressIndicator())
-                              : ElevatedButton(
-                                  onPressed: () async {
-                                    if (_isLoading) return;
+                        CelebrationButton(
+                          onPressed: _isLoading
+                              ? null
+                              : () async {
+                                  if (_isLoading) return;
 
-                                    if (_formKey.currentState!.validate()) {
-                                      FocusScope.of(context).unfocus();
-                                      setState(() {
-                                        _isLoading = true;
-                                        _errorGeneral = null;
-                                      });
+                                  if (_formKey.currentState!.validate()) {
+                                    FocusScope.of(context).unfocus();
+                                    setState(() {
+                                      _isLoading = true;
+                                      _errorGeneral = null;
+                                    });
 
-                                      try {
-                                        final user =
-                                            await authService.LogInWithEmail(
-                                              _email.text,
-                                              _password.text,
-                                            );
-                                        if (user != null && context.mounted) {
-                                          Navigator.pushNamed(
-                                            context,
-                                            'dashboard',
+                                    try {
+                                      final user =
+                                          await authService.LogInWithEmail(
+                                            _email.text,
+                                            _password.text,
                                           );
-                                        }
-                                      } on FirebaseAuthException catch (e) {
-                                        if (!mounted) return;
-                                        setState(() {
-                                          _errorGeneral = e.message;
-                                        });
-                                      } finally {
-                                        if (mounted) {
-                                          setState(() => _isLoading = false);
-                                        }
+                                      if (user != null && context.mounted) {
+                                        Navigator.pushNamed(
+                                          context,
+                                          'dashboard',
+                                        );
+                                      }
+                                    } on FirebaseAuthException catch (e) {
+                                      if (!mounted) return;
+                                      setState(() {
+                                        _errorGeneral = e.message;
+                                      });
+                                    } finally {
+                                      if (mounted) {
+                                        setState(() => _isLoading = false);
                                       }
                                     }
-                                  },
-                                  child: const Text('Iniciar sesión'),
-                                ),
+                                  }
+                                },
+                          child: _isLoading
+                              ? const CircularProgressIndicator(
+                                  color: Colors.white,
+                                )
+                              : const Text('Iniciar sesión'),
                         ),
                         const SizedBox(height: 20),
                         const Row(
@@ -227,9 +228,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               side: const BorderSide(
                                 color: AppTheme.borderColor,
                               ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(24),
-                              ),
+                              shape: const StadiumBorder(),
                             ),
                             onPressed: () async {
                               if (_isLoadingGoogle) return;

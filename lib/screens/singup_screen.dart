@@ -1,5 +1,6 @@
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:birthday_calendar/theme/app_theme.dart';
+import 'package:birthday_calendar/widgets/celebration_button.dart';
 import 'package:birthday_calendar/widgets/celebration_header.dart';
 import 'package:flutter/material.dart';
 import 'package:birthday_calendar/services/authentication_services.dart';
@@ -157,9 +158,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               side: const BorderSide(
                                 color: AppTheme.borderColor,
                               ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(24),
-                              ),
+                              shape: const StadiumBorder(),
                             ),
                             onPressed: () async {
                               if (_isLoadingGoogle) return;
@@ -251,60 +250,58 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             ),
                           ),
                         const SizedBox(height: 18),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 54,
-                          child: _isLoadingEmail
-                              ? const Center(child: CircularProgressIndicator())
-                              : ElevatedButton(
-                                  onPressed: () async {
-                                    if (_isLoadingEmail) return;
+                        CelebrationButton(
+                          onPressed: _isLoadingEmail
+                              ? null
+                              : () async {
+                                  if (_isLoadingEmail) return;
 
-                                    if (!_terminos) {
-                                      setState(
-                                        () => _errorTerminos =
-                                            'Debes aceptar los términos',
-                                      );
-                                      return;
-                                    }
+                                  if (!_terminos) {
+                                    setState(
+                                      () => _errorTerminos =
+                                          'Debes aceptar los términos',
+                                    );
+                                    return;
+                                  }
 
-                                    if (myFormKey.currentState!.validate() &&
-                                        _terminos) {
-                                      FocusScope.of(context).unfocus();
+                                  if (myFormKey.currentState!.validate() &&
+                                      _terminos) {
+                                    FocusScope.of(context).unfocus();
+                                    setState(() {
+                                      _isLoadingEmail = true;
+                                      _errorGeneral = null;
+                                    });
+
+                                    try {
+                                      final user = await authService
+                                          .registerWithEmail(
+                                            _email.text,
+                                            _passwordController.text,
+                                          );
+                                      if (user != null && context.mounted) {
+                                        Navigator.pushNamedAndRemoveUntil(
+                                          context,
+                                          'dashboard',
+                                          (route) => false,
+                                        );
+                                      }
+                                    } on FirebaseAuthException catch (e) {
+                                      if (!mounted) return;
                                       setState(() {
-                                        _isLoadingEmail = true;
-                                        _errorGeneral = null;
+                                        _errorGeneral = e.message;
                                       });
-
-                                      try {
-                                        final user = await authService
-                                            .registerWithEmail(
-                                              _email.text,
-                                              _passwordController.text,
-                                            );
-                                        if (user != null && context.mounted) {
-                                          Navigator.pushNamedAndRemoveUntil(
-                                            context,
-                                            'dashboard',
-                                            (route) => false,
-                                          );
-                                        }
-                                      } on FirebaseAuthException catch (e) {
-                                        if (!mounted) return;
-                                        setState(() {
-                                          _errorGeneral = e.message;
-                                        });
-                                      } finally {
-                                        if (mounted) {
-                                          setState(
-                                            () => _isLoadingEmail = false,
-                                          );
-                                        }
+                                    } finally {
+                                      if (mounted) {
+                                        setState(() => _isLoadingEmail = false);
                                       }
                                     }
-                                  },
-                                  child: const Text('Registrarme'),
-                                ),
+                                  }
+                                },
+                          child: _isLoadingEmail
+                              ? const CircularProgressIndicator(
+                                  color: Colors.white,
+                                )
+                              : const Text('Registrarme'),
                         ),
                       ],
                     ),

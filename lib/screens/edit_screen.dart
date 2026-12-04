@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:birthday_calendar/services/firestore_services.dart';
 import 'package:birthday_calendar/services/gift_recommendation_service.dart';
 import 'package:birthday_calendar/theme/app_theme.dart';
+import 'package:birthday_calendar/widgets/celebration_button.dart';
 
 class EditScreen extends StatefulWidget {
   const EditScreen({super.key});
@@ -436,32 +437,36 @@ class _EditScreenState extends State<EditScreen> {
 
                     const SizedBox(height: 25),
 
-                    SizedBox(
-                      width: double.infinity,
-                      height: 50,
-                      child: ElevatedButton.icon(
-                        icon: predictingGift
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.card_giftcard),
-                        label: Text(
-                          predictingGift
-                              ? 'Cargando modelo y prediciendo...'
-                              : 'Predecir regalo',
-                        ),
-                        onPressed:
-                            predictingGift ||
-                                loadingPreferences ||
-                                loadingPastGifts ||
-                                preferencesError != null ||
-                                pastGiftsError != null
-                            ? null
-                            : _predictGift,
+                    CelebrationButton(
+                      onPressed:
+                          predictingGift ||
+                              loadingPreferences ||
+                              loadingPastGifts ||
+                              preferencesError != null ||
+                              pastGiftsError != null
+                          ? null
+                          : _predictGift,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (predictingGift)
+                            const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
+                            )
+                          else
+                            const Icon(Icons.card_giftcard),
+                          const SizedBox(width: 8),
+                          Text(
+                            predictingGift
+                                ? 'Cargando modelo y prediciendo...'
+                                : 'Predecir regalo',
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -494,53 +499,54 @@ class _EditScreenState extends State<EditScreen> {
                     const SizedBox(height: 25),
 
                     // BOTÓN ACTUALIZAR
-                    SizedBox(
-                      width: double.infinity,
-                      height: 50,
-                      child: ElevatedButton.icon(
-                        icon: const Icon(Icons.save),
-                        label: const Text("Actualizar"),
-                        onPressed:
-                            loadingPreferences ||
-                                loadingPastGifts ||
-                                preferencesError != null ||
-                                pastGiftsError != null ||
-                                saving
-                            ? null
-                            : () async {
-                                if (!_formKey.currentState!.validate()) return;
+                    CelebrationButton(
+                      onPressed:
+                          loadingPreferences ||
+                              loadingPastGifts ||
+                              preferencesError != null ||
+                              pastGiftsError != null ||
+                              saving
+                          ? null
+                          : () async {
+                              if (!_formKey.currentState!.validate()) return;
 
-                                setState(() => saving = true);
-                                try {
-                                  await firestoreService.saveBirthday(
-                                    nameController.text,
-                                    birthdayController.text,
-                                  );
+                              setState(() => saving = true);
+                              try {
+                                await firestoreService.saveBirthday(
+                                  nameController.text,
+                                  birthdayController.text,
+                                );
+                                await firestoreService.saveBirthdayPreferences(
+                                  nameController.text,
+                                  preferences,
+                                );
+                                await firestoreService.saveBirthdayPastGifts(
+                                  nameController.text,
+                                  pastGifts,
+                                );
+                                // El nombre también es la clave del documento:
+                                // al cambiarlo, se crea el nuevo y se elimina el anterior.
+                                if (originalName != nameController.text) {
                                   await firestoreService
-                                      .saveBirthdayPreferences(
-                                        nameController.text,
-                                        preferences,
-                                      );
-                                  await firestoreService.saveBirthdayPastGifts(
-                                    nameController.text,
-                                    pastGifts,
-                                  );
-                                  // El nombre también es la clave del documento:
-                                  // al cambiarlo, se crea el nuevo y se elimina el anterior.
-                                  if (originalName != nameController.text) {
-                                    await firestoreService
-                                        .deleteBirthdayFirestore(originalName);
-                                  }
-
-                                  if (!context.mounted) return;
-                                  Navigator.pop(context);
-                                } catch (error) {
-                                  if (mounted) {
-                                    setState(() => saving = false);
-                                    _showSaveError(error);
-                                  }
+                                      .deleteBirthdayFirestore(originalName);
                                 }
-                              },
+
+                                if (!context.mounted) return;
+                                Navigator.pop(context);
+                              } catch (error) {
+                                if (mounted) {
+                                  setState(() => saving = false);
+                                  _showSaveError(error);
+                                }
+                              }
+                            },
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.save),
+                          SizedBox(width: 8),
+                          Text('Actualizar'),
+                        ],
                       ),
                     ),
 

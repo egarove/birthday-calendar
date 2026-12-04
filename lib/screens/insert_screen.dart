@@ -3,7 +3,7 @@ import 'package:birthday_calendar/services/firestore_services.dart';
 import 'package:birthday_calendar/theme/app_theme.dart';
 
 class InsertScreen extends StatefulWidget {
-  const InsertScreen({Key? key}) : super(key: key);
+  const InsertScreen({super.key});
 
   @override
   State<InsertScreen> createState() => _InsertScreenState();
@@ -100,7 +100,7 @@ class _InsertScreenState extends State<InsertScreen> {
                               );
 
                               // Volvemos atrás
-                              if (mounted) {
+                              if (context.mounted) {
                                 Navigator.pop(context);
                               }
                             }

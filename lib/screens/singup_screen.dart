@@ -1,5 +1,6 @@
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:birthday_calendar/theme/app_theme.dart';
+import 'package:birthday_calendar/widgets/celebration_header.dart';
 import 'package:flutter/material.dart';
 import 'package:birthday_calendar/services/authentication_services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -24,10 +25,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final authService = AuthService();
 
   // datos del formulario
-  final TextEditingController _email = TextEditingController();  
+  final TextEditingController _email = TextEditingController();
 
   //para que la contraseña no se borre cuando cambie la visibilidad
-  final TextEditingController _passwordController = TextEditingController(); 
+  final TextEditingController _passwordController = TextEditingController();
 
   //variable para comprobar los validator
   final myFormKey = GlobalKey<FormState>();
@@ -42,234 +43,278 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colorOnSurface = Theme.of(context).colorScheme.onSurface;    
-
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new),
-          onPressed: () => Navigator.pop(context),
+      body: SafeArea(
+        child: Column(
+          children: [
+            const CelebrationBunting(),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        CircularBackButton(
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                        const SizedBox(height: 18),
+                        const Text(
+                          'Crear cuenta',
+                          style: TextStyle(
+                            color: AppTheme.textColor,
+                            fontSize: 27,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Tu cumpleaños se guardará en tu cuenta',
+                          style: TextStyle(
+                            color: AppTheme.mutedTextColor,
+                            fontSize: 13,
+                          ),
+                        ),
+                        const SizedBox(height: 22),
+                        Form(
+                          key: myFormKey,
+                          child: Column(
+                            children: [
+                              TextFormField(
+                                controller: _email,
+                                decoration: const InputDecoration(
+                                  labelText: 'Correo electrónico',
+                                  hintText: 'tu@correo.com',
+                                ),
+                                keyboardType: TextInputType.emailAddress,
+                                validator: (value) {
+                                  if (value == null || value.isEmpty) {
+                                    return 'Introduzca un email';
+                                  }
+                                  return RegExp(
+                                        r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
+                                      ).hasMatch(value)
+                                      ? null
+                                      : 'Correo incorrecto';
+                                },
+                              ),
+                              const SizedBox(height: 16),
+                              TextFormField(
+                                controller: _passwordController,
+                                decoration: InputDecoration(
+                                  labelText: 'Contraseña',
+                                  hintText: 'Mínimo 6 caracteres',
+                                  suffixIcon: IconButton(
+                                    onPressed: () =>
+                                        setState(() => _viewPass = !_viewPass),
+                                    icon: Icon(
+                                      _viewPass
+                                          ? Icons.visibility_off_outlined
+                                          : Icons.visibility_outlined,
+                                    ),
+                                  ),
+                                ),
+                                obscureText: _viewPass,
+                                validator: (value) =>
+                                    (value == null || value.length < 6)
+                                    ? 'Mínimo 6 caracteres'
+                                    : null,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        const Row(
+                          children: [
+                            Expanded(
+                              child: Divider(color: AppTheme.borderColor),
+                            ),
+                            Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 10),
+                              child: Text(
+                                'O continúa con',
+                                style: TextStyle(
+                                  color: AppTheme.mutedTextColor,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: Divider(color: AppTheme.borderColor),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 48,
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppTheme.textColor,
+                              backgroundColor: Colors.white,
+                              side: const BorderSide(
+                                color: AppTheme.borderColor,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(24),
+                              ),
+                            ),
+                            onPressed: () async {
+                              if (_isLoadingGoogle) return;
+
+                              if (!_terminos) {
+                                setState(
+                                  () => _errorTerminos =
+                                      'Debes aceptar los términos',
+                                );
+                                return;
+                              }
+
+                              setState(() {
+                                _isLoadingGoogle = true;
+                                _errorGeneral = null;
+                              });
+
+                              try {
+                                final user = await authService
+                                    .signInWithGoogle();
+                                if (user != null && context.mounted) {
+                                  Navigator.pushNamedAndRemoveUntil(
+                                    context,
+                                    'dashboard',
+                                    (route) => false,
+                                  );
+                                }
+                              } catch (e) {
+                                if (!mounted) return;
+                                setState(() {
+                                  _errorGeneral = e.toString();
+                                });
+                              } finally {
+                                if (mounted) {
+                                  setState(() => _isLoadingGoogle = false);
+                                }
+                              }
+                            },
+                            icon: _isLoadingGoogle
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : FaIcon(
+                                    FontAwesomeIcons.google,
+                                    color: AppTheme.textColor,
+                                    size: 17,
+                                  ),
+                            label: const Text('Google'),
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          title: const Text(
+                            'Aceptar términos y condiciones',
+                            style: TextStyle(fontSize: 13),
+                          ),
+                          value: _terminos,
+                          onChanged: (value) {
+                            setState(() {
+                              _terminos = value!;
+                              if (_terminos) _errorTerminos = null;
+                            });
+                          },
+                        ),
+                        if (_errorTerminos != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              _errorTerminos!,
+                              style: const TextStyle(
+                                color: AppTheme.errorColor,
+                              ),
+                            ),
+                          ),
+                        if (_errorGeneral != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              _errorGeneral!,
+                              style: const TextStyle(
+                                color: AppTheme.errorColor,
+                              ),
+                            ),
+                          ),
+                        const SizedBox(height: 18),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 54,
+                          child: _isLoadingEmail
+                              ? const Center(child: CircularProgressIndicator())
+                              : ElevatedButton(
+                                  onPressed: () async {
+                                    if (_isLoadingEmail) return;
+
+                                    if (!_terminos) {
+                                      setState(
+                                        () => _errorTerminos =
+                                            'Debes aceptar los términos',
+                                      );
+                                      return;
+                                    }
+
+                                    if (myFormKey.currentState!.validate() &&
+                                        _terminos) {
+                                      FocusScope.of(context).unfocus();
+                                      setState(() {
+                                        _isLoadingEmail = true;
+                                        _errorGeneral = null;
+                                      });
+
+                                      try {
+                                        final user = await authService
+                                            .registerWithEmail(
+                                              _email.text,
+                                              _passwordController.text,
+                                            );
+                                        if (user != null && context.mounted) {
+                                          Navigator.pushNamedAndRemoveUntil(
+                                            context,
+                                            'dashboard',
+                                            (route) => false,
+                                          );
+                                        }
+                                      } on FirebaseAuthException catch (e) {
+                                        if (!mounted) return;
+                                        setState(() {
+                                          _errorGeneral = e.message;
+                                        });
+                                      } finally {
+                                        if (mounted) {
+                                          setState(
+                                            () => _isLoadingEmail = false,
+                                          );
+                                        }
+                                      }
+                                    }
+                                  },
+                                  child: const Text('Registrarme'),
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
-      body: Container(
-        decoration: const BoxDecoration(
-          image: DecorationImage(
-            image: AssetImage('assets/fondo.jpg'),
-            fit: BoxFit.cover,
-          ),
-        ),
-        child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Crear cuenta', 
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: colorOnSurface)
-              ),
-              const Text(
-                'Tu cumpleaños se guardaran en tu cuenta', 
-                style: TextStyle(fontSize: 14, color: Colors.grey)
-              ),
-              const SizedBox(height: 25),
-
-              // ICONO DE AVATAR
-              Center(
-                child: CircleAvatar(
-                        radius: 55,
-                        backgroundColor: AppTheme.primaryColor,
-                        child:Icon(Icons.person, size: 55, color: AppTheme.backgroundColor)
-                      ),
-              ),
-              const SizedBox(height: 25),
-
-              Form(
-                key: myFormKey,
-                child: Column(
-                  children: [
-
-                    TextFormField(
-                      controller: _email,
-                      decoration: InputDecoration(
-                        labelText: 'Email'
-                      ),
-                      keyboardType: TextInputType.emailAddress,
-                      validator: (value) {
-                        if (value == null || value.isEmpty) return 'Introduzca un email';
-                        return RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value) ? null : 'Correo incorrecto';
-                        // r = para que Dart no interprete los caracteres de escape \ dentro del string.
-                        // ^ = inicio del texto
-                        // [\w-\.]+ = 1 o mas letras o numeros(\w), guiones o puntos
-                        // @
-                        // ([\w-]+\.)+ = parte del dominio (gmail.)
-                        // [\w-]{2,4} = extension del dominio (com)
-                      },
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    TextFormField(
-                      decoration: InputDecoration(
-                        labelText: 'Contraseña',
-                        suffix: IconButton(
-                          onPressed: () => setState(() => _viewPass = !_viewPass),
-                          icon: Icon(_viewPass ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-                        ),
-                      ),
-                      controller: _passwordController,
-                      obscureText: _viewPass,
-                      validator: (value) => (value == null || value.length < 6) ? 'Mínimo 6 caracteres' : null, //return true = input valido
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 25),
-
-              const Row(
-                children: [
-                  Expanded(child: Divider()), 
-                  Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text("O continúa con")),
-                  Expanded(child: Divider()), 
-                ],
-              ),
-
-              const SizedBox(height: 20),
-
-              Center(
-                child: ElevatedButton(
-                  onPressed: () async {
-                    if (_isLoadingGoogle) return;
-
-                    if (!_terminos) {
-                      setState(() => _errorTerminos = 'Debes aceptar los términos');
-                      return;
-                    }
-
-                    //limpiamos mensaje de error
-                    setState(() {
-                      setState(() => _isLoadingGoogle = true);
-                      _errorGeneral = null;
-                    });
-
-                    try {
-                      UserCredential? user = await authService.signInWithGoogle();
-
-                      if (user != null && mounted) {
-                        Navigator.pushNamedAndRemoveUntil(
-                          context,
-                          'dashboard',
-                          (route) => false,
-                        );
-                      }
-                    } catch (e) {
-                      setState(() {
-                        _errorGeneral = e.toString(); //'Error al registrarse con Google'
-                      });
-                    } finally {
-                      setState(() => _isLoadingGoogle = false);
-                    }
-                  },
-                  //añadimos un indicador visual para que el user sepa si esta cargando
-                  child: _isLoadingGoogle
-                  ? const CircularProgressIndicator() : FaIcon(FontAwesomeIcons.google),
-                ),
-              ),
-
-              const SizedBox(height: 25),
-
-              CheckboxListTile(
-                title: const Text("Aceptar términos y condiciones"),
-                value: _terminos,
-                onChanged: (value) {
-                  setState(() {
-                    _terminos = value!;
-                    if (_terminos) _errorTerminos = null;
-                  });
-                },
-              ),
-
-              const SizedBox(height: 20,),
-
-              //mensajes de error
-              if (_errorTerminos != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(
-                    _errorTerminos!,
-                    style: const TextStyle(color: AppTheme.errorColor),
-                  ),
-                ),
-
-              const SizedBox(height: 20),
-
-              const SizedBox(height: 20,),
-
-              //mensaje de errores generales
-              if (_errorGeneral != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(
-                    _errorGeneral!,
-                    style: const TextStyle(color: AppTheme.errorColor),
-                  ),
-                ),
-
-              SizedBox(
-                width: double.infinity,
-                height: 55,
-                child: _isLoadingEmail
-                    ? const Center(child: CircularProgressIndicator())
-                    : ElevatedButton(
-                        child: Text('REGISTRARME'),
-                        onPressed: () async {
-                          if (_isLoadingEmail) return;
-
-                          if (!_terminos) {
-                            setState(() => _errorTerminos = 'Debes aceptar los términos');
-                            return;
-                          }
-
-                          if (myFormKey.currentState!.validate() && _terminos) {
-                            FocusScope.of(context).unfocus(); //cerramos el cuadro de inputtext para mejor UX
-                            setState(() => _isLoadingEmail = true);
-
-                            //limpiamos mensaje de error
-                            setState(() {
-                              _errorGeneral = null;
-                            });
-
-                            try {
-                              UserCredential? user = await authService.registerWithEmail(
-                                _email.text,
-                                _passwordController.text,
-                              );
-
-                              if (user != null && mounted) {
-                                Navigator.pushNamedAndRemoveUntil(
-                                  context,
-                                  'dashboard',
-                                  (route) => false,
-                                );
-                              }
-                            } on FirebaseAuthException catch (e) {
-                              setState(() {
-                                _errorGeneral = e.message;
-                              });
-                            } finally {
-                              setState(() => _isLoadingEmail = false);
-                            }
-                          }
-                        }
-                      ),
-              ),
-
-              const SizedBox(height: 30),
-            ],
-          ),
-        ),
-      ),)
     );
   }
 }

@@ -1,5 +1,6 @@
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:birthday_calendar/theme/app_theme.dart';
+import 'package:birthday_calendar/widgets/celebration_header.dart';
 import 'package:flutter/material.dart';
 import 'package:birthday_calendar/services/authentication_services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -12,7 +13,6 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-
   bool _viewPass = true;
   bool _isLoading = false;
   bool _isLoadingGoogle = false;
@@ -28,248 +28,281 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
-
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          image: DecorationImage(
-            image: AssetImage('assets/fondo.jpg'),
-            fit: BoxFit.cover,
-          ),
-        ),
-        child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-
-              const SizedBox(height: 30),
-
-              Text(
-                'Bienvenido',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black
-                ),
-              ),
-
-              const SizedBox(height: 8),
-
-              Text(
-                'Inicia sesión para continuar',
-                style: TextStyle(fontSize: 14, color: const Color.fromARGB(255, 71, 71, 71)),
-              ),
-
-              const SizedBox(height: 25),
-
-              //formulario
-              Form(
-                key: _formKey,
-                child: Column(
-                  children: [
-                    TextFormField(
-                      controller: _email,
-                      decoration: const InputDecoration(
-                        labelText: 'Correo Electronico'
-                      ),
-                      keyboardType: TextInputType.emailAddress,
-                      validator: (value) {
-                        if (value == null || value.isEmpty) return 'Introduzca un email';
-                        return null;
-                      },
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    TextFormField(
-                      controller: _password,
-                      decoration: InputDecoration(
-                        labelText: 'Contraseña',
-                        suffixIcon: IconButton(
-                          onPressed: () => setState(() => _viewPass = !_viewPass),
-                          icon: Icon(
-                            _viewPass ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+      body: SafeArea(
+        child: Column(
+          children: [
+            const CelebrationBunting(),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        CircularBackButton(
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                        const SizedBox(height: 18),
+                        const Text(
+                          'Bienvenido',
+                          style: TextStyle(
+                            color: AppTheme.textColor,
+                            fontSize: 27,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                      ),
-                      obscureText: _viewPass,
-                      validator: (value) {
-                        if (value == null || value.isEmpty) return 'Obligatorio';
-                        return null;
-                      },
-                    ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Inicia sesión para continuar',
+                          style: TextStyle(
+                            color: AppTheme.mutedTextColor,
+                            fontSize: 13,
+                          ),
+                        ),
+                        const SizedBox(height: 22),
+                        Form(
+                          key: _formKey,
+                          child: Column(
+                            children: [
+                              TextFormField(
+                                controller: _email,
+                                decoration: const InputDecoration(
+                                  labelText: 'Correo electrónico',
+                                  hintText: 'tu@correo.com',
+                                ),
+                                keyboardType: TextInputType.emailAddress,
+                                validator: (value) {
+                                  if (value == null || value.isEmpty) {
+                                    return 'Introduzca un email';
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: 16),
+                              TextFormField(
+                                controller: _password,
+                                decoration: InputDecoration(
+                                  labelText: 'Contraseña',
+                                  hintText: 'Tu contraseña',
+                                  suffixIcon: IconButton(
+                                    onPressed: () =>
+                                        setState(() => _viewPass = !_viewPass),
+                                    icon: Icon(
+                                      _viewPass
+                                          ? Icons.visibility_off_outlined
+                                          : Icons.visibility_outlined,
+                                    ),
+                                  ),
+                                ),
+                                obscureText: _viewPass,
+                                validator: (value) {
+                                  if (value == null || value.isEmpty) {
+                                    return 'Obligatorio';
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: 4),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton(
+                                  onPressed: () async {
+                                    if (_email.text.isEmpty) {
+                                      setState(() {
+                                        _errorGeneral = 'Introduce tu email para recuperar la contraseña';
+                                      });
+                                      return;
+                                    }
 
-                    //PARA REESTABLECER CONTRASEÑA
-                    const SizedBox(height: 10),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: () async {
-                          if (_email.text.isEmpty) {
-                            setState(() {
-                              _errorGeneral = 'Introduce tu email para recuperar la contraseña';
-                            });
-                            return;
-                          }
+                                    try {
+                                      await authService.sendPasswordResetEmail(
+                                        _email.text,
+                                      );
+                                      if (!mounted) return;
+                                      setState(() {
+                                        _errorGeneral =
+                                            'Correo de recuperación enviado';
+                                      });
+                                    } on FirebaseAuthException catch (e) {
+                                      if (!mounted) return;
+                                      setState(() {
+                                        _errorGeneral = e.message;
+                                      });
+                                    }
+                                  },
+                                  child: const Text(
+                                    '¿Has olvidado la contraseña?',
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (_errorGeneral != null)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Text(
+                              _errorGeneral!,
+                              style: const TextStyle(
+                                color: AppTheme.errorColor,
+                              ),
+                            ),
+                          ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 52,
+                          child: _isLoading
+                              ? const Center(child: CircularProgressIndicator())
+                              : ElevatedButton(
+                                  onPressed: () async {
+                                    if (_isLoading) return;
 
-                          try {
-                            await authService.sendPasswordResetEmail(_email.text);
+                                    if (_formKey.currentState!.validate()) {
+                                      FocusScope.of(context).unfocus();
+                                      setState(() {
+                                        _isLoading = true;
+                                        _errorGeneral = null;
+                                      });
 
-                            setState(() {
-                              _errorGeneral = 'Correo de recuperación enviado';
-                            });
-                          } on FirebaseAuthException catch (e) {
-                            setState(() {
-                              _errorGeneral = e.message;
-                            });
-                          }
-                        },
-                        child: const Text('¿Has olvidado la contraseña?'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 10),
-
-              //muestra error
-              if (_errorGeneral != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(
-                    _errorGeneral!,
-                    style: const TextStyle(color: AppTheme.errorColor),
-                  ),
-                ),
-
-              const SizedBox(height: 10),
-
-              //boton para iniciar sesion con correo y contraseña
-              _isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ElevatedButton(
-                          onPressed: () async {
-                            if (_isLoading) return;
-
-                            if (_formKey.currentState!.validate()) {
-                              FocusScope.of(context).unfocus();
+                                      try {
+                                        final user =
+                                            await authService.LogInWithEmail(
+                                              _email.text,
+                                              _password.text,
+                                            );
+                                        if (user != null && context.mounted) {
+                                          Navigator.pushNamed(
+                                            context,
+                                            'dashboard',
+                                          );
+                                        }
+                                      } on FirebaseAuthException catch (e) {
+                                        if (!mounted) return;
+                                        setState(() {
+                                          _errorGeneral = e.message;
+                                        });
+                                      } finally {
+                                        if (mounted) {
+                                          setState(() => _isLoading = false);
+                                        }
+                                      }
+                                    }
+                                  },
+                                  child: const Text('Iniciar sesión'),
+                                ),
+                        ),
+                        const SizedBox(height: 20),
+                        const Row(
+                          children: [
+                            Expanded(
+                              child: Divider(color: AppTheme.borderColor),
+                            ),
+                            Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 10),
+                              child: Text(
+                                'O continúa con',
+                                style: TextStyle(
+                                  color: AppTheme.mutedTextColor,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: Divider(color: AppTheme.borderColor),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 48,
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppTheme.textColor,
+                              backgroundColor: Colors.white,
+                              side: const BorderSide(
+                                color: AppTheme.borderColor,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(24),
+                              ),
+                            ),
+                            onPressed: () async {
+                              if (_isLoadingGoogle) return;
 
                               setState(() {
-                                _isLoading = true;
+                                _isLoadingGoogle = true;
                                 _errorGeneral = null;
                               });
 
                               try {
-                                UserCredential? user = await authService.LogInWithEmail(
-                                  _email.text,
-                                  _password.text,
-                                );
-
-                                if (user != null && mounted) {
-                                  Navigator.pushNamed(context, 'dashboard');
+                                final user = await authService
+                                    .signInWithGoogle();
+                                if (user != null && context.mounted) {
+                                  Navigator.pushNamedAndRemoveUntil(
+                                    context,
+                                    'dashboard',
+                                    (route) => false,
+                                  );
                                 }
-                              } on FirebaseAuthException catch (e) {
+                              } catch (e) {
+                                if (!mounted) return;
                                 setState(() {
-                                  _errorGeneral = e.message;
+                                  _errorGeneral = e.toString();
                                 });
                               } finally {
-                                setState(() => _isLoading = false);
+                                if (mounted) {
+                                  setState(() => _isLoadingGoogle = false);
+                                }
                               }
-                            }
-                          },
-                          child: const Text('Iniciar Sesion')
-                        )
+                            },
+                            icon: _isLoadingGoogle
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : FaIcon(
+                                    FontAwesomeIcons.google,
+                                    color: AppTheme.textColor,
+                                    size: 17,
+                                  ),
+                            label: const Text('Google'),
+                          ),
+                        ),
+                        const SizedBox(height: 28),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Text(
+                              '¿No tienes cuenta?',
+                              style: TextStyle(color: AppTheme.textColor),
+                            ),
+                            TextButton(
+                              onPressed: () =>
+                                  Navigator.pushNamed(context, 'register'),
+                              child: const Text(
+                                'Regístrate aquí',
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
-
-              const SizedBox(height: 25),
-
-              const Row(
-                children: [
-                  Expanded(child: Divider()),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 10),
-                    child: Text("O continúa con")
                   ),
-                  Expanded(child: Divider()),
-                ],
+                ),
               ),
-
-              const SizedBox(height: 20),
-
-              Center(
-                child: ElevatedButton(
-                  onPressed: () async {
-                    if (_isLoadingGoogle) return;
-
-                    setState(() {
-                      _isLoadingGoogle = true;
-                      _errorGeneral = null; //borramos mensaje de error
-                    });
-
-                    try {
-                      UserCredential? user = await authService.signInWithGoogle();
-
-                      if (user != null && mounted) {
-                        Navigator.pushNamedAndRemoveUntil(
-                          context,
-                          'dashboard',
-                          (route) => false,
-                        );
-                      }
-                    } catch (e) {
-                      setState(() {
-                        _errorGeneral = e.toString(); //error al logear con google
-                      });
-                    } finally {
-                      setState(() => _isLoadingGoogle = false);
-                    }
-                  },
-                  child: _isLoadingGoogle
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : FaIcon(FontAwesomeIcons.google),
-                )
-              ),
-
-              const SizedBox(height: 30),
-
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text('¿No tienes cuenta?', style: TextStyle(color: Colors.black)),
-                  TextButton(
-                    onPressed: () => Navigator.pushNamed(context, 'register'),
-                    child: const Text(
-                      'Regístrate aquí',
-                      style: TextStyle(
-                        color: AppTheme.errorColor,
-                        fontWeight: FontWeight.bold
-                      )
-                    ),
-                  ),
-                ],
-              ),
-          ]),
+            ),
+          ],
         ),
-      ),)
+      ),
     );
   }
 }

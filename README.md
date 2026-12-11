@@ -3,46 +3,57 @@
 
 # Birthday Calendar 🎂
 
-¡Nunca más olvides un cumpleaños! **Birthday Calendar** es una aplicación móvil desarrollada en **Flutter** que te permite registrar los cumpleaños de tus seres queridos, almacenarlos de forma segura en la nube y recibir notificaciones personalizadas tanto el día del cumpleaños como el día anterior.
+¡Nunca más olvides un cumpleaños! **Birthday Calendar** es una aplicación móvil desarrollada con **Flutter** para guardar los cumpleaños de tus seres queridos, mantenerlos sincronizados en la nube y recibir recordatorios personalizados. También permite registrar gustos y regalos pasados para obtener ideas de regalo generadas directamente en el dispositivo.
 
 ---
 
 ## Características
 
-- **Autenticación**: Registro e inicio de sesión con correo/contraseña o cuenta de Google (Firebase Auth).
-- **Sincronización en la nube**: Datos almacenados en Cloud Firestore, accesibles desde cualquier dispositivo.
+- **Autenticación**: Registro e inicio de sesión con correo y contraseña o con una cuenta de Google mediante Firebase Authentication.
+- **Gestión completa**: Añade, consulta, modifica y elimina cumpleaños.
+- **Sincronización en la nube**: Los cumpleaños y la información asociada se almacenan en Cloud Firestore y quedan vinculados a la cuenta del usuario.
+- **Búsqueda**: Encuentra rápidamente personas o fechas desde el listado principal.
+- **Orden automático**: Los cumpleaños se muestran por proximidad a su próxima fecha.
+- **Información para regalar**: Guarda los gustos y los regalos recibidos anteriormente de cada persona desde su ficha.
+- **Recomendaciones de regalos con IA local**: Genera una propuesta y su motivo utilizando un modelo LLM descargado y ejecutado en el dispositivo. La primera ejecución requiere descargar el modelo; las recomendaciones posteriores pueden realizarse sin un servicio externo de IA.
 - **Notificaciones locales inteligentes**:
   - Notificación el **día del cumpleaños** a las 00:00 (medianoche).
   - Notificación el **día de antes** a las 10:00 para que tengas tiempo de comprar un regalo.
   - Alerta de **inactividad a los 360 días** recordándote abrir la app para que las notificaciones se reprogramen.
-- **Orden automático**: La lista de cumpleaños se ordena por la proximidad de la siguiente fecha.
+- **Diseño adaptable**: Interfaz desarrollada con Flutter y preparada para Android.
 
 ---
 
 ## Tecnologías empleadas
 
-- **Framework**: [Flutter](https://flutter.dev/) (Dart)
-- **Backend**: [Firebase](https://firebase.google.com/) — Firestore, Firebase Auth, Google Sign-In
-- **Notificaciones Locales**: `flutter_local_notifications`
-- **Timezones**: `timezone` y `flutter_timezone`
+- **Framework**: [Flutter](https://flutter.dev/) y Dart
+- **Backend**: [Firebase](https://firebase.google.com/) — Authentication y Cloud Firestore
+- **Acceso con Google**: `google_sign_in`
+- **Notificaciones locales**: `flutter_local_notifications`
+- **Zonas horarias**: `timezone` y `flutter_timezone`
+- **IA local**: `llamadart` y `llamadart_llama_cpp_flutter`
+- **Interfaz**: Material Design, Google Fonts y Font Awesome Flutter
 
 ---
 
 ## Requisitos Previos
 
-- **Flutter SDK** (versión estable más reciente)
+- **Flutter SDK** 3.38.6 o superior
+- **Dart SDK** 3.13 o superior
 - **Android Studio** o **VS Code** con extensiones de Flutter/Dart
+- Un proyecto de Firebase configurado para Authentication y Cloud Firestore
+- Acceso a Google Sign-In si se desea usar el inicio de sesión con Google
 
 ---
 
 ## Capturas
 
-<img width="400"  alt="WhatsApp Image 2026-06-07 at 11 39 21" src="https://github.com/user-attachments/assets/23b7bf1a-3de1-41ec-a7db-7ee954376700"/>
-<img width="400"  alt="WhatsApp Image 2026-06-07 at 11 39 22" src="https://github.com/user-attachments/assets/afd9c0b4-8db7-47d1-830f-f54044533bb8" />
-<img width="400"  alt="WhatsApp Image 2026-06-07 at 11 39 21 (3)" src="https://github.com/user-attachments/assets/1de02d5e-7b3c-4a8f-82ba-f6b2e26db80a" />
-<img width="400"  alt="WhatsApp Image 2026-06-07 at 11 39 21 (2)" src="https://github.com/user-attachments/assets/918542e4-bf17-4c4b-8848-3b2dde472457" />
-<img width="400"  alt="WhatsApp Image 2026-06-07 at 11 39 21 (1)" src="https://github.com/user-attachments/assets/593a2e99-49c4-4e24-a852-d3df1d0698e9" />
-<img width="400"  alt="WhatsApp Image 2026-06-07 at 11 40 42" src="https://github.com/user-attachments/assets/cdb07b27-d6e3-4505-81ee-8dc469670fbb" />
+<img width="400" alt="image" src="https://github.com/user-attachments/assets/82f25078-5294-4c12-acee-2c3bc09ed9c8" />
+<img width="400" alt="image" src="https://github.com/user-attachments/assets/06a85fab-593e-4c8c-8e54-2843c0fa4df7" />
+<img width="400" height="893" alt="image" src="https://github.com/user-attachments/assets/c39503cf-87ae-4ff1-978c-58c8dcd55188" />
+<img width="399" height="892" alt="image" src="https://github.com/user-attachments/assets/db189b95-c31c-41a1-bfd2-e24e93c50884" />
+<img width="400" height="892" alt="image" src="https://github.com/user-attachments/assets/f394fbd8-e277-4dda-ad5c-377cf0d38fad" />
+
 
 ---
 

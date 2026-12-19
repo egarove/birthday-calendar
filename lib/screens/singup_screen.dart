@@ -373,7 +373,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           contentPadding: EdgeInsets.zero,
                           controlAffinity: ListTileControlAffinity.leading,
                           title: const Text(
-                            'Aceptar términos y condiciones',
+                            'Acepto los Términos y Condiciones de Uso',
                             style: TextStyle(fontSize: 13),
                           ),
                           value: _terminos,
@@ -383,6 +383,34 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               if (_terminos) _errorTerminos = null;
                             });
                           },
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.only(left: 12, right: 12),
+                          child: Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 4,
+                            children: [
+                              TextButton(
+                                onPressed: () => Navigator.pushNamed(
+                                  context,
+                                  'privacy-policy',
+                                ),
+                                child: const Text('Política de privacidad'),
+                              ),
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.pushNamed(context, 'terms'),
+                                child: const Text('Términos y condiciones'),
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.pushNamed(
+                                  context,
+                                  'tracking-policy',
+                                ),
+                                child: const Text('Cookies y rastreo'),
+                              ),
+                            ],
+                          ),
                         ),
                         if (_errorTerminos != null)
                           Padding(

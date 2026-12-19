@@ -8,7 +8,11 @@ class AuthService {
   final FirebaseFirestore firestore = FirebaseFirestore.instance;
 
   // Guardar usuario en Firestore
-  Future<void> _saveUserInFirestore(User user, [String? birthday]) async {
+  Future<void> _saveUserInFirestore(
+    User user, [
+    String? birthday,
+    List<String>? preferences,
+  ]) async {
     final userDoc = firestore.collection('usuarios').doc(user.uid);
 
     final docSnapshot = await userDoc.get();
@@ -33,10 +37,19 @@ class AuthService {
       }
     }
 
+    if (preferences != null) {
+      final normalizedPreferences = preferences
+          .map((preference) => preference.trim())
+          .where((preference) => preference.isNotEmpty)
+          .toSet()
+          .toList();
+      data['gustos'] = normalizedPreferences;
+    }
+
     // Crea el documento o completa los datos que falten.
     if (!docSnapshot.exists) {
       await userDoc.set(data);
-    } else if (birthday != null) {
+    } else if (birthday != null || preferences != null) {
       await userDoc.set(data, SetOptions(merge: true));
     }
   }
@@ -46,6 +59,7 @@ class AuthService {
     String email,
     String password, [
     String? birthday,
+    List<String>? preferences,
   ]) async {
     final credential = await authentication.createUserWithEmailAndPassword(
       email: email,
@@ -53,7 +67,7 @@ class AuthService {
     );
 
     // Guardar en Firestore
-    await _saveUserInFirestore(credential.user!, birthday);
+    await _saveUserInFirestore(credential.user!, birthday, preferences);
 
     return credential;
   }
@@ -69,7 +83,10 @@ class AuthService {
   }
 
   // Google (login + registro automático)
-  Future<UserCredential?> signInWithGoogle([String? birthday]) async {
+  Future<UserCredential?> signInWithGoogle([
+    String? birthday,
+    List<String>? preferences,
+  ]) async {
     final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
     if (googleUser == null) return null;
 
@@ -86,7 +103,7 @@ class AuthService {
     );
 
     //Guardar en Firestore
-    await _saveUserInFirestore(userCredential.user!, birthday);
+    await _saveUserInFirestore(userCredential.user!, birthday, preferences);
 
     return userCredential;
   }

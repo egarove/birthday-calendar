@@ -24,6 +24,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String? _errorBirthday;
   DateTime? _birthday;
   final TextEditingController _birthdayController = TextEditingController();
+  final TextEditingController _preferenceController = TextEditingController();
+  final List<String> _preferences = [];
 
   // para usar auth
   final authService = AuthService();
@@ -43,7 +45,34 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _email.dispose();
     _passwordController.dispose();
     _birthdayController.dispose();
+    _preferenceController.dispose();
     super.dispose();
+  }
+
+  void _addPreference() {
+    final preference = _preferenceController.text.trim();
+    if (preference.isEmpty) return;
+
+    setState(() {
+      if (!_preferences.any(
+        (item) => item.toLowerCase() == preference.toLowerCase(),
+      )) {
+        _preferences.add(preference);
+      }
+      _preferenceController.clear();
+    });
+  }
+
+  List<String> _getPreferences() {
+    final preferences = List<String>.from(_preferences);
+    final pendingPreference = _preferenceController.text.trim();
+    if (pendingPreference.isNotEmpty &&
+        !preferences.any(
+          (item) => item.toLowerCase() == pendingPreference.toLowerCase(),
+        )) {
+      preferences.add(pendingPreference);
+    }
+    return preferences;
   }
 
   Future<void> _selectBirthday() async {
@@ -177,6 +206,70 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   return null;
                                 },
                               ),
+                              const SizedBox(height: 20),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  'Gustos y preferencias',
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(
+                                        color: AppTheme.textColor,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: TextField(
+                                      controller: _preferenceController,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Añadir un gusto',
+                                        hintText: 'Ej.: chocolate negro',
+                                      ),
+                                      textInputAction: TextInputAction.done,
+                                      onSubmitted: (_) => _addPreference(),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Añadir gusto',
+                                    icon: const Icon(Icons.add_circle_outline),
+                                    onPressed: _addPreference,
+                                  ),
+                                ],
+                              ),
+                              if (_preferences.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 10),
+                                  child: Wrap(
+                                    spacing: 8,
+                                    runSpacing: 4,
+                                    children: _preferences
+                                        .asMap()
+                                        .entries
+                                        .map(
+                                          (entry) => InputChip(
+                                            label: Text(entry.value),
+                                            backgroundColor: const [
+                                              AppTheme.softBlueColor,
+                                              Color(0xFFFFE6A6),
+                                              AppTheme.softMintColor,
+                                              AppTheme.softPurpleColor,
+                                            ][entry.key % 4],
+                                            side: BorderSide.none,
+                                            onDeleted: () {
+                                              setState(() {
+                                                _preferences.removeAt(
+                                                  entry.key,
+                                                );
+                                              });
+                                            },
+                                          ),
+                                        )
+                                        .toList(),
+                                  ),
+                                ),
                             ],
                           ),
                         ),
@@ -235,6 +328,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               try {
                                 final user = await authService.signInWithGoogle(
                                   _birthdayController.text,
+                                  _getPreferences(),
                                 );
                                 if (user != null && context.mounted) {
                                   Navigator.pushNamedAndRemoveUntil(
@@ -336,6 +430,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                             _email.text,
                                             _passwordController.text,
                                             _birthdayController.text,
+                                            _getPreferences(),
                                           );
                                       if (user != null && context.mounted) {
                                         Navigator.pushNamedAndRemoveUntil(

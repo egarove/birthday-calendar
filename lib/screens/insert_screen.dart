@@ -21,6 +21,25 @@ class _InsertScreenState extends State<InsertScreen> {
   // Form key para validación
   final _formKey = GlobalKey<FormState>();
 
+  Future<void> _selectBirthday() async {
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: DateTime(2000, 1, 1),
+      firstDate: DateTime(1900),
+      lastDate: DateTime(2100, 12, 31),
+      helpText: 'Selecciona el cumpleaños',
+      cancelText: 'Cancelar',
+      confirmText: 'Aceptar',
+    );
+
+    if (selected != null) {
+      setState(() {
+        birthdayController.text =
+            '${selected.day.toString().padLeft(2, '0')}-${selected.month.toString().padLeft(2, '0')}';
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -65,6 +84,7 @@ class _InsertScreenState extends State<InsertScreen> {
                       // INPUT CUMPLEAÑOS
                       TextFormField(
                         controller: birthdayController,
+                        readOnly: true,
                         decoration: const InputDecoration(
                           labelText: 'Cumpleaños',
                           hintText: 'dd-mm',
@@ -72,6 +92,7 @@ class _InsertScreenState extends State<InsertScreen> {
                           prefixIcon: Icon(Icons.calendar_month_outlined),
                           border: OutlineInputBorder(),
                         ),
+                        onTap: _selectBirthday,
                         validator: (value) {
                           if (value == null || value.isEmpty) {
                             return "La fecha es requerida";

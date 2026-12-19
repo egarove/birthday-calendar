@@ -193,8 +193,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 decoration: InputDecoration(
                                   labelText: 'Fecha de cumpleaños',
                                   hintText: 'dd-mm',
-                                  prefixIcon: const Icon(
-                                    Icons.calendar_month_outlined,
+                                  suffixIcon: IconButton(
+                                    tooltip: 'Seleccionar cumpleaños',
+                                    onPressed: _selectBirthday,
+                                    icon: const Icon(
+                                      Icons.calendar_month_outlined,
+                                    ),
                                   ),
                                   errorText: _errorBirthday,
                                 ),

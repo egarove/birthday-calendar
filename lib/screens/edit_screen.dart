@@ -140,6 +140,42 @@ class _EditScreenState extends State<EditScreen> {
     });
   }
 
+  Future<void> _selectBirthday() async {
+    var initialDate = DateTime(2000, 1, 1);
+    final parts = birthdayController.text.split('-');
+    if (parts.length == 2) {
+      final day = int.tryParse(parts[0]);
+      final month = int.tryParse(parts[1]);
+      if (day != null &&
+          month != null &&
+          day >= 1 &&
+          month >= 1 &&
+          month <= 12) {
+        final daysInMonth = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+        if (day <= daysInMonth[month - 1]) {
+          initialDate = DateTime(2000, month, day);
+        }
+      }
+    }
+
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: DateTime(1900),
+      lastDate: DateTime(2100, 12, 31),
+      helpText: 'Selecciona el cumpleaños',
+      cancelText: 'Cancelar',
+      confirmText: 'Aceptar',
+    );
+
+    if (selected != null) {
+      setState(() {
+        birthdayController.text =
+            '${selected.day.toString().padLeft(2, '0')}-${selected.month.toString().padLeft(2, '0')}';
+      });
+    }
+  }
+
   Future<void> _predictGift() async {
     if (preferences.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -374,12 +410,14 @@ class _EditScreenState extends State<EditScreen> {
                     // INPUT CUMPLEAÑOS
                     TextFormField(
                       controller: birthdayController,
+                      readOnly: true,
                       decoration: const InputDecoration(
                         labelText: "Cumpleaños",
                         hintText: "01-12",
                         helperText: "Formato día-mes (dd-mm)",
                         border: OutlineInputBorder(),
                       ),
+                      onTap: _selectBirthday,
                       validator: (value) {
                         if (value == null || value.isEmpty) {
                           return "La fecha es requerida";

@@ -8,33 +8,52 @@ class AuthService {
   final FirebaseFirestore firestore = FirebaseFirestore.instance;
 
   // Guardar usuario en Firestore
-  Future<void> _saveUserInFirestore(User user) async {
+  Future<void> _saveUserInFirestore(User user, [String? birthday]) async {
     final userDoc = firestore.collection('usuarios').doc(user.uid);
 
     final docSnapshot = await userDoc.get();
+    final data = <String, dynamic>{
+      'uid': user.uid,
+      'email': user.email,
+      'createdAt': FieldValue.serverTimestamp(),
+      'provider': user.providerData.isNotEmpty
+          ? user.providerData.first.providerId
+          : 'email',
+    };
 
-    //Solo lo crea si no existe
+    if (birthday != null && birthday.contains('-')) {
+      final parts = birthday.split('-');
+      final day = int.tryParse(parts[0]);
+      final month = int.tryParse(parts[1]);
+      if (day != null && month != null) {
+        data['birthday'] = birthday;
+        data['cumpleaños'] = birthday;
+        data['birthdayDay'] = day;
+        data['birthdayMonth'] = month;
+      }
+    }
+
+    // Crea el documento o completa los datos que falten.
     if (!docSnapshot.exists) {
-      await userDoc.set({
-        'uid': user.uid,
-        'email': user.email,
-        'createdAt': FieldValue.serverTimestamp(),
-        'provider': user.providerData.isNotEmpty
-            ? user.providerData.first.providerId
-            : 'email',
-      });
+      await userDoc.set(data);
+    } else if (birthday != null) {
+      await userDoc.set(data, SetOptions(merge: true));
     }
   }
 
   // Registro con email
-  Future<UserCredential?> registerWithEmail(String email, String password) async {
+  Future<UserCredential?> registerWithEmail(
+    String email,
+    String password, [
+    String? birthday,
+  ]) async {
     final credential = await authentication.createUserWithEmailAndPassword(
       email: email,
       password: password,
     );
 
     // Guardar en Firestore
-    await _saveUserInFirestore(credential.user!);
+    await _saveUserInFirestore(credential.user!, birthday);
 
     return credential;
   }
@@ -50,7 +69,7 @@ class AuthService {
   }
 
   // Google (login + registro automático)
-  Future<UserCredential?> signInWithGoogle() async {
+  Future<UserCredential?> signInWithGoogle([String? birthday]) async {
     final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
     if (googleUser == null) return null;
 
@@ -62,21 +81,19 @@ class AuthService {
       idToken: googleAuth.idToken,
     );
 
-    final userCredential =
-        await authentication.signInWithCredential(credential);
+    final userCredential = await authentication.signInWithCredential(
+      credential,
+    );
 
     //Guardar en Firestore
-    await _saveUserInFirestore(userCredential.user!);
+    await _saveUserInFirestore(userCredential.user!, birthday);
 
     return userCredential;
   }
 
   // Logout
   Future<void> signOut() async {
-    await Future.wait([
-      authentication.signOut(),
-      googleSignIn.signOut(),
-    ]);
+    await Future.wait([authentication.signOut(), googleSignIn.signOut()]);
   }
 
   // Usuario actual

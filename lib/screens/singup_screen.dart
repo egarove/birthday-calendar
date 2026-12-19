@@ -21,6 +21,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _isLoadingGoogle = false;
   String? _errorTerminos;
   String? _errorGeneral;
+  String? _errorBirthday;
+  DateTime? _birthday;
+  final TextEditingController _birthdayController = TextEditingController();
 
   // para usar auth
   final authService = AuthService();
@@ -39,7 +42,38 @@ class _RegisterScreenState extends State<RegisterScreen> {
   void dispose() {
     _email.dispose();
     _passwordController.dispose();
+    _birthdayController.dispose();
     super.dispose();
+  }
+
+  Future<void> _selectBirthday() async {
+    final now = DateTime.now();
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: _birthday ?? DateTime(now.year - 20, 1, 1),
+      firstDate: DateTime(1900),
+      lastDate: now,
+      helpText: 'Selecciona tu cumpleaños',
+      cancelText: 'Cancelar',
+      confirmText: 'Aceptar',
+    );
+
+    if (selected != null) {
+      setState(() {
+        _birthday = selected;
+        _birthdayController.text =
+            '${selected.day.toString().padLeft(2, '0')}-${selected.month.toString().padLeft(2, '0')}';
+        _errorBirthday = null;
+      });
+    }
+  }
+
+  bool _hasBirthday() {
+    if (_birthday == null) {
+      setState(() => _errorBirthday = 'Debes indicar tu cumpleaños');
+      return false;
+    }
+    return true;
   }
 
   @override
@@ -123,6 +157,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                     ? 'Mínimo 6 caracteres'
                                     : null,
                               ),
+                              const SizedBox(height: 16),
+                              TextFormField(
+                                controller: _birthdayController,
+                                readOnly: true,
+                                decoration: InputDecoration(
+                                  labelText: 'Fecha de cumpleaños',
+                                  hintText: 'dd-mm',
+                                  prefixIcon: const Icon(
+                                    Icons.calendar_month_outlined,
+                                  ),
+                                  errorText: _errorBirthday,
+                                ),
+                                onTap: _selectBirthday,
+                                validator: (value) {
+                                  if (value == null || value.isEmpty) {
+                                    return 'Debes indicar tu cumpleaños';
+                                  }
+                                  return null;
+                                },
+                              ),
                             ],
                           ),
                         ),
@@ -163,6 +217,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             onPressed: () async {
                               if (_isLoadingGoogle) return;
 
+                              if (!_hasBirthday()) return;
+
                               if (!_terminos) {
                                 setState(
                                   () => _errorTerminos =
@@ -177,8 +233,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               });
 
                               try {
-                                final user = await authService
-                                    .signInWithGoogle();
+                                final user = await authService.signInWithGoogle(
+                                  _birthdayController.text,
+                                );
                                 if (user != null && context.mounted) {
                                   Navigator.pushNamedAndRemoveUntil(
                                     context,
@@ -266,6 +323,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                                   if (myFormKey.currentState!.validate() &&
                                       _terminos) {
+                                    if (!_hasBirthday()) return;
                                     FocusScope.of(context).unfocus();
                                     setState(() {
                                       _isLoadingEmail = true;
@@ -277,6 +335,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                           .registerWithEmail(
                                             _email.text,
                                             _passwordController.text,
+                                            _birthdayController.text,
                                           );
                                       if (user != null && context.mounted) {
                                         Navigator.pushNamedAndRemoveUntil(

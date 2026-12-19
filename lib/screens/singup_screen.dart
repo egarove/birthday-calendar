@@ -105,6 +105,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return true;
   }
 
+  Widget _buildLegalDocumentLink({
+    required IconData icon,
+    required String title,
+    required String route,
+  }) {
+    return ListTile(
+      dense: true,
+      visualDensity: VisualDensity.compact,
+      leading: Icon(icon, size: 20, color: AppTheme.primaryColor),
+      title: Text(title, style: const TextStyle(fontSize: 14)),
+      trailing: const Icon(Icons.chevron_right, size: 20),
+      onTap: () => Navigator.pushNamed(context, route),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -368,12 +383,59 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             label: const Text('Google'),
                           ),
                         ),
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 14),
+                        Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            border: Border.all(color: AppTheme.borderColor),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Column(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  12,
+                                  16,
+                                  4,
+                                ),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    'Documentos legales',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                ),
+                              ),
+                              _buildLegalDocumentLink(
+                                icon: Icons.privacy_tip_outlined,
+                                title: 'Política de privacidad',
+                                route: 'privacy-policy',
+                              ),
+                              _buildLegalDocumentLink(
+                                icon: Icons.description_outlined,
+                                title: 'Términos y condiciones',
+                                route: 'terms',
+                              ),
+                              _buildLegalDocumentLink(
+                                icon: Icons.cookie_outlined,
+                                title: 'Cookies y tecnologías de rastreo',
+                                route: 'tracking-policy',
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 8),
                         CheckboxListTile(
+                          dense: true,
+                          visualDensity: VisualDensity.compact,
                           contentPadding: EdgeInsets.zero,
                           controlAffinity: ListTileControlAffinity.leading,
                           title: const Text(
-                            'Acepto los Términos y Condiciones de Uso',
+                            'Acepto los Términos y Condiciones',
                             style: TextStyle(fontSize: 13),
                           ),
                           value: _terminos,
@@ -383,34 +445,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               if (_terminos) _errorTerminos = null;
                             });
                           },
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(left: 12, right: 12),
-                          child: Wrap(
-                            alignment: WrapAlignment.center,
-                            spacing: 4,
-                            children: [
-                              TextButton(
-                                onPressed: () => Navigator.pushNamed(
-                                  context,
-                                  'privacy-policy',
-                                ),
-                                child: const Text('Política de privacidad'),
-                              ),
-                              TextButton(
-                                onPressed: () =>
-                                    Navigator.pushNamed(context, 'terms'),
-                                child: const Text('Términos y condiciones'),
-                              ),
-                              TextButton(
-                                onPressed: () => Navigator.pushNamed(
-                                  context,
-                                  'tracking-policy',
-                                ),
-                                child: const Text('Cookies y rastreo'),
-                              ),
-                            ],
-                          ),
                         ),
                         if (_errorTerminos != null)
                           Padding(

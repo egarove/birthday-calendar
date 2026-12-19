@@ -525,11 +525,25 @@ class _EditScreenState extends State<EditScreen> {
                     ),
                     if (giftRecommendation != null) ...[
                       const SizedBox(height: 8),
-                      const Text(
-                        'Al pedir otra sugerencia, aparecerá un anuncio a '
-                        'pantalla completa.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          border: Border.all(color: AppTheme.borderColor),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const ListTile(
+                          dense: true,
+                          visualDensity: VisualDensity.compact,
+                          leading: Icon(
+                            Icons.info_outline,
+                            color: AppTheme.primaryColor,
+                          ),
+                          title: Text(
+                            'Al pedir otra sugerencia, aparecerá un anuncio a '
+                            'pantalla completa.',
+                            style: TextStyle(fontSize: 14, height: 1.35),
+                          ),
+                        ),
                       ),
                     ],
                     const SizedBox(height: 8),

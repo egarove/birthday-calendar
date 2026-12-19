@@ -4,6 +4,7 @@ import 'dart:developer' as developer;
 import 'package:flutter/material.dart';
 import 'package:birthday_calendar/services/firestore_services.dart';
 import 'package:birthday_calendar/services/gift_recommendation_service.dart';
+import 'package:birthday_calendar/services/ad_service.dart';
 import 'package:birthday_calendar/theme/app_theme.dart';
 import 'package:birthday_calendar/widgets/celebration_button.dart';
 
@@ -38,9 +39,16 @@ class _EditScreenState extends State<EditScreen> {
   String? preferencesError;
   String? pastGiftsError;
   String? giftRecommendation;
+  late final Future<bool> privacyOptionsRequired;
 
   // Form key para validación
   final _formKey = GlobalKey<FormState>();
+
+  @override
+  void initState() {
+    super.initState();
+    privacyOptionsRequired = AdService.instance.privacyOptionsRequired;
+  }
 
   String _initials(String value) {
     final parts = value
@@ -186,12 +194,18 @@ class _EditScreenState extends State<EditScreen> {
       return;
     }
 
+    final isRetry = giftRecommendation != null;
     setState(() {
       predictingGift = true;
-      giftRecommendation = null;
     });
 
     try {
+      if (isRetry) {
+        await AdService.instance.showInterstitialForRetry();
+      }
+      if (!mounted) return;
+      setState(() => giftRecommendation = null);
+
       final recommendation = await giftRecommendationService.recommendGift(
         preferences: preferences,
         pastGifts: pastGifts,
@@ -502,11 +516,22 @@ class _EditScreenState extends State<EditScreen> {
                           Text(
                             predictingGift
                                 ? 'Cargando modelo y prediciendo...'
-                                : 'Predecir regalo',
+                                : giftRecommendation == null
+                                ? 'Predecir regalo'
+                                : 'Probar otro regalo',
                           ),
                         ],
                       ),
                     ),
+                    if (giftRecommendation != null) ...[
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Al pedir otra sugerencia, aparecerá un anuncio a '
+                        'pantalla completa.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     const Text(
                       'La primera vez se descargará un modelo de unos 491 MB. '
@@ -533,6 +558,20 @@ class _EditScreenState extends State<EditScreen> {
                         ),
                       ),
                     ],
+                    FutureBuilder<bool>(
+                      future: privacyOptionsRequired,
+                      builder: (context, snapshot) {
+                        if (snapshot.data != true) {
+                          return const SizedBox.shrink();
+                        }
+                        return TextButton(
+                          onPressed: AdService.instance.showPrivacyOptions,
+                          child: const Text(
+                            'Opciones de privacidad de anuncios',
+                          ),
+                        );
+                      },
+                    ),
 
                     const SizedBox(height: 25),
 

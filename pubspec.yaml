@@ -47,6 +47,7 @@ dependencies:
   flutter_timezone: ^5.1.0
   llamadart: ^0.19.11
   llamadart_llama_cpp_flutter: ^0.19.11
+  google_mobile_ads: ^9.3.0
 
 dev_dependencies:
   flutter_test:

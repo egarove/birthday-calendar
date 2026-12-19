@@ -33,7 +33,10 @@ class LegalDocumentScreen extends StatelessWidget {
               'Authentication procesa la autenticación; la contraseña no se '
               'guarda en Firestore. Estos datos se usan para ofrecer la cuenta, '
               'sincronizar la información y generar recordatorios y sugerencias '
-              'de regalos. El modelo de sugerencias se ejecuta en el dispositivo.',
+              'de regalos. El modelo de sugerencias se ejecuta en el dispositivo. '
+              'En Android, Google Mobile Ads puede tratar datos del dispositivo, '
+              'identificadores publicitarios y datos de interacción con anuncios, '
+              'según la configuración y las opciones de consentimiento.',
         ),
         _LegalSection(
           title: 'Base jurídica',
@@ -145,12 +148,13 @@ class LegalDocumentScreen extends StatelessWidget {
         _LegalSection(
           title: 'Analítica y publicidad',
           body:
-              'En la implementación actual no aparecen integrados Google '
-              'Analytics ni AdMob, ni se solicita un identificador publicitario '
-              'para anuncios. Si se añaden SDKs de analítica o publicidad, '
-              'actualiza este documento y solicita el consentimiento que '
-              'corresponda antes de activarlos; la aceptación de los términos '
-              'no sustituye ese consentimiento.',
+              'En Android, Google Mobile Ads muestra anuncios intersticiales '
+              'cuando se solicita otra sugerencia de regalo. El SDK de UMP '
+              'gestiona los formularios de consentimiento y, cuando se exige, '
+              'la app ofrece un acceso a las opciones de privacidad. En iOS no '
+              'se ha configurado publicidad. Google Analytics no está integrado. '
+              'La aceptación de los términos no sustituye el consentimiento '
+              'para publicidad personalizada.',
         ),
         _LegalSection(
           title: 'Proveedores y configuración',

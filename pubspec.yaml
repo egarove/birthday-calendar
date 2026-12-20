@@ -48,6 +48,7 @@ dependencies:
   llamadart: ^0.19.11
   llamadart_llama_cpp_flutter: ^0.19.11
   google_mobile_ads: ^9.3.0
+  shared_preferences: ^2.5.3
 
 dev_dependencies:
   flutter_test:

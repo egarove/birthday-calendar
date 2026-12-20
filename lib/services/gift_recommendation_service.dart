@@ -19,6 +19,8 @@ class GiftRecommendationService {
   Future<String> recommendGift({
     required List<String> preferences,
     required List<String> pastGifts,
+    required void Function(double?) onDownloadProgress,
+    required Future<void> Function() onModelLoaded,
   }) async {
     if (_disposeRequested || _disposed) {
       throw StateError('El servicio de recomendaciones ya está cerrado.');
@@ -38,7 +40,7 @@ class GiftRecommendationService {
     }
 
     try {
-      final engine = await _getEngine();
+      final engine = await _getEngine(onDownloadProgress, onModelLoaded);
       final prompt = _buildPrompt(cleanPreferences, cleanPastGifts);
 
       // Si la primera sugerencia repite un regalo pasado, se pide una alternativa.
@@ -85,11 +87,17 @@ class GiftRecommendationService {
     }
   }
 
-  Future<LlamaEngine> _getEngine() async {
+  Future<LlamaEngine> _getEngine(
+    void Function(double?) onDownloadProgress,
+    Future<void> Function() onModelLoaded,
+  ) async {
     if (_engine != null) return _engine!;
 
     // Las llamadas simultáneas comparten la misma carga del modelo.
-    final loading = _loadingEngine ??= _loadEngine();
+    final loading = _loadingEngine ??= _loadEngine(
+      onDownloadProgress,
+      onModelLoaded,
+    );
     try {
       return await loading;
     } catch (_) {
@@ -100,11 +108,16 @@ class GiftRecommendationService {
     }
   }
 
-  Future<LlamaEngine> _loadEngine() async {
+  Future<LlamaEngine> _loadEngine(
+    void Function(double?) onDownloadProgress,
+    Future<void> Function() onModelLoaded,
+  ) async {
     final engine = await LlamaEngine.load(
       LlamaModel(ModelSource.parse(_modelSource)),
+      onProgress: (progress) => onDownloadProgress(progress.fraction),
     );
     _engine = engine;
+    await onModelLoaded();
     return engine;
   }
 

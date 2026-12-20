@@ -7,6 +7,7 @@ import 'package:birthday_calendar/services/gift_recommendation_service.dart';
 import 'package:birthday_calendar/services/ad_service.dart';
 import 'package:birthday_calendar/theme/app_theme.dart';
 import 'package:birthday_calendar/widgets/celebration_button.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class EditScreen extends StatefulWidget {
   const EditScreen({super.key});
@@ -36,6 +37,10 @@ class _EditScreenState extends State<EditScreen> {
   bool loadingPastGifts = true;
   bool saving = false;
   bool predictingGift = false;
+  bool modelStatusLoaded = false;
+  bool modelDownloaded = false;
+  bool modelDownloading = false;
+  double? modelDownloadProgress;
   String? preferencesError;
   String? pastGiftsError;
   String? giftRecommendation;
@@ -48,6 +53,28 @@ class _EditScreenState extends State<EditScreen> {
   void initState() {
     super.initState();
     privacyOptionsRequired = AdService.instance.privacyOptionsRequired;
+    _loadModelDownloadStatus();
+  }
+
+  Future<void> _loadModelDownloadStatus() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      if (mounted) {
+        setState(() {
+          modelDownloaded = preferences.getBool('giftModelDownloaded') ?? false;
+          modelStatusLoaded = true;
+        });
+      }
+    } catch (error, stackTrace) {
+      developer.log(
+        'No se pudo leer el estado de descarga del modelo.',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (mounted) {
+        setState(() => modelStatusLoaded = true);
+      }
+    }
   }
 
   String _initials(String value) {
@@ -197,6 +224,8 @@ class _EditScreenState extends State<EditScreen> {
     final isRetry = giftRecommendation != null;
     setState(() {
       predictingGift = true;
+      modelDownloading = false;
+      modelDownloadProgress = null;
     });
 
     try {
@@ -209,6 +238,23 @@ class _EditScreenState extends State<EditScreen> {
       final recommendation = await giftRecommendationService.recommendGift(
         preferences: preferences,
         pastGifts: pastGifts,
+        onDownloadProgress: (progress) {
+          if (mounted) {
+            setState(() {
+              modelDownloading = true;
+              modelDownloadProgress = progress;
+            });
+          }
+        },
+        onModelLoaded: () async {
+          if (mounted) {
+            setState(() {
+              modelDownloaded = true;
+              modelStatusLoaded = true;
+            });
+          }
+          await _saveModelDownloadStatus();
+        },
       );
       if (mounted) {
         setState(() => giftRecommendation = recommendation);
@@ -230,8 +276,25 @@ class _EditScreenState extends State<EditScreen> {
       }
     } finally {
       if (mounted) {
-        setState(() => predictingGift = false);
+        setState(() {
+          predictingGift = false;
+          modelDownloading = false;
+          modelDownloadProgress = null;
+        });
       }
+    }
+  }
+
+  Future<void> _saveModelDownloadStatus() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setBool('giftModelDownloaded', true);
+    } catch (error, stackTrace) {
+      developer.log(
+        'No se pudo guardar el estado de descarga del modelo.',
+        error: error,
+        stackTrace: stackTrace,
+      );
     }
   }
 
@@ -546,13 +609,28 @@ class _EditScreenState extends State<EditScreen> {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 8),
-                    const Text(
-                      'La primera vez se descargará un modelo de unos 1 GB. '
-                      'Después, las recomendaciones se generan en el dispositivo.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12),
-                    ),
+                    if (predictingGift &&
+                        (!modelDownloaded || modelDownloading)) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        modelDownloadProgress == null
+                            ? 'Descargando el modelo (unos 1 GB)...'
+                            : 'Descargando el modelo '
+                                  '(${(modelDownloadProgress! * 100).round()}%)...',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      const SizedBox(height: 6),
+                      LinearProgressIndicator(value: modelDownloadProgress),
+                    ] else if (modelStatusLoaded && !modelDownloaded) ...[
+                      const SizedBox(height: 8),
+                      const Text(
+                        'La primera vez se descargará un modelo de unos 1 GB. '
+                        'Después, las recomendaciones se generan en el dispositivo.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ],
                     if (giftRecommendation != null) ...[
                       const SizedBox(height: 12),
                       Card(

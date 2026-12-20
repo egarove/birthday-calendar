@@ -13,13 +13,31 @@ class InsertScreen extends StatefulWidget {
 class _InsertScreenState extends State<InsertScreen> {
   // Service de Firestore
   final firestoreService = FirestoreService();
+  static const _tasteQuestions = {
+    'Pasatiempo preferido': '¿Cuál es su pasatiempo preferido?',
+    'Favorito': '¿Cuál es su videojuego, película o serie favorita?',
+  };
+  static const _relationships = ['Familiar', 'Pareja', 'Amigo'];
+  static const _sexOptions = [
+    'Femenino',
+    'Masculino',
+    'Otro',
+    'Prefiero no decirlo',
+  ];
 
   // Controllers de los inputs
   final TextEditingController nameController = TextEditingController();
   final TextEditingController birthdayController = TextEditingController();
+  final TextEditingController ageController = TextEditingController();
+  final Map<String, TextEditingController> _tasteControllers = {
+    for (final question in _tasteQuestions.keys)
+      question: TextEditingController(),
+  };
 
   // Form key para validación
   final _formKey = GlobalKey<FormState>();
+  String? _sex;
+  String? _relationship;
 
   Future<void> _selectBirthday() async {
     final selected = await showDatePicker(
@@ -106,14 +124,113 @@ class _InsertScreenState extends State<InsertScreen> {
 
                       const SizedBox(height: 22),
 
+                      TextFormField(
+                        controller: ageController,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Edad',
+                          hintText: 'Ej.: 30',
+                          suffixText: 'años',
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (value) {
+                          final input = value?.trim() ?? '';
+                          if (input.isEmpty) return null;
+                          final age = int.tryParse(input);
+                          if (age == null || age < 1 || age > 120) {
+                            return 'Introduce una edad entre 1 y 120 años';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        initialValue: _sex,
+                        decoration: const InputDecoration(
+                          labelText: 'Sexo',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: _sexOptions
+                            .map(
+                              (sex) => DropdownMenuItem(
+                                value: sex,
+                                child: Text(sex),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (value) => setState(() => _sex = value),
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        initialValue: _relationship,
+                        decoration: const InputDecoration(
+                          labelText: '¿Qué relación tienes con esta persona?',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: _relationships
+                            .map(
+                              (relationship) => DropdownMenuItem(
+                                value: relationship,
+                                child: Text(relationship),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (value) =>
+                            setState(() => _relationship = value),
+                        validator: (value) =>
+                            value == null ? 'Selecciona una relación' : null,
+                      ),
+                      const SizedBox(height: 22),
+
+                      const Text(
+                        'Un par de pistas para encontrar un buen regalo',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.textColor,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      for (final entry in _tasteQuestions.entries) ...[
+                        TextFormField(
+                          controller: _tasteControllers[entry.key],
+                          textInputAction: TextInputAction.next,
+                          decoration: InputDecoration(
+                            labelText: entry.value,
+                            border: const OutlineInputBorder(),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+
+                      const SizedBox(height: 10),
+
                       // BOTÓN GUARDAR
                       CelebrationButton(
                         onPressed: () async {
                           if (_formKey.currentState!.validate()) {
                             // Guardamos en Firestore
+                            final name = nameController.text.trim();
+                            final birthday = birthdayController.text.trim();
                             await firestoreService.saveBirthday(
-                              nameController.text,
-                              birthdayController.text,
+                              name,
+                              birthday,
+                              age: int.tryParse(ageController.text.trim()),
+                              sex: _sex,
+                              relationship: _relationship,
+                            );
+                            final tastes = _tasteControllers.entries
+                                .map((entry) {
+                                  final answer = entry.value.text.trim();
+                                  if (answer.isEmpty) return null;
+                                  return '${entry.key}: $answer';
+                                })
+                                .whereType<String>()
+                                .toSet()
+                                .toList();
+                            await firestoreService.saveBirthdayPreferences(
+                              name,
+                              tastes,
                             );
 
                             // Volvemos atrás
@@ -164,6 +281,10 @@ class _InsertScreenState extends State<InsertScreen> {
     // Liberar memoria de controllers
     nameController.dispose();
     birthdayController.dispose();
+    ageController.dispose();
+    for (final controller in _tasteControllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 }

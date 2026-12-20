@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class AppVersionService {
-  static const currentVersion = '0.0.0';
+  static const currentVersion = 'beta';
   static const _collectionName = 'last_version';
   static const _documentId = 'last_version';
 

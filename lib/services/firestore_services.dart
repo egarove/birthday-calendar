@@ -7,11 +7,20 @@ class FirestoreService {
   final GoogleSignIn googleSignIn = GoogleSignIn();
   final FirebaseFirestore firestore = FirebaseFirestore.instance;  
 
-  Future<void> saveBirthday(String name, String birthday) async {
+  Future<void> saveBirthday(
+    String name,
+    String birthday, {
+    int? age,
+    String? sex,
+    String? relationship,
+  }) async {
     final uid = authentication.currentUser!.uid;
     final data = <String, dynamic>{
       'nombre': name,
       'cumpleaños': birthday,
+      'edad': age,
+      'sexo': sex,
+      'relacion': relationship,
     };
     await firestore
         .collection('usuarios')
@@ -33,7 +42,10 @@ class FirestoreService {
       final Map<String, dynamic> data = documento.data() as Map<String, dynamic>;
       final birthday = {
         "nombre": data['nombre'],
-        "cumpleaños": data['cumpleaños']
+        "cumpleaños": data['cumpleaños'],
+        "edad": data['edad'],
+        "sexo": data['sexo'],
+        "relacion": data['relacion'],
       };
       birthdays.add(birthday);
     } 

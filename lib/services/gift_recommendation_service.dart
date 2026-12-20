@@ -19,6 +19,9 @@ class GiftRecommendationService {
   Future<String> recommendGift({
     required List<String> preferences,
     required List<String> pastGifts,
+    int? age,
+    String? sex,
+    String? relationship,
     required void Function(double?) onDownloadProgress,
     required Future<void> Function() onModelLoaded,
   }) async {
@@ -41,7 +44,13 @@ class GiftRecommendationService {
 
     try {
       final engine = await _getEngine(onDownloadProgress, onModelLoaded);
-      final prompt = _buildPrompt(cleanPreferences, cleanPastGifts);
+      final prompt = _buildPrompt(
+        cleanPreferences,
+        cleanPastGifts,
+        age: age,
+        sex: sex,
+        relationship: relationship,
+      );
 
       // Si la primera sugerencia repite un regalo pasado, se pide una alternativa.
       for (var attempt = 0; attempt < 2; attempt++) {
@@ -121,14 +130,30 @@ class GiftRecommendationService {
     return engine;
   }
 
-  String _buildPrompt(List<String> preferences, List<String> pastGifts) {
+  String _buildPrompt(
+    List<String> preferences,
+    List<String> pastGifts, {
+    int? age,
+    String? sex,
+    String? relationship,
+  }) {
     final preferenceList = preferences.map((item) => '- $item').join('\n');
     final pastGiftList = pastGifts.isEmpty
         ? '- Ninguno'
         : pastGifts.map((item) => '- $item').join('\n');
+    final recipientDetails = [
+      if (age != null) 'Edad: $age años',
+      if (sex != null && sex.isNotEmpty) 'Sexo: $sex',
+      if (relationship != null && relationship.isNotEmpty)
+        'Relación: $relationship',
+    ];
+    final recipientDescription = recipientDetails.isEmpty
+        ? ''
+        : 'Datos de la persona:\n${recipientDetails.join('\n')}\n\n';
 
     return 'Recomienda un regalo de cumpleaños concreto y original, '
-        'basándote en estos gustos:\n$preferenceList\n\n'
+        'basándote en estos datos y gustos:\n$recipientDescription'
+        '$preferenceList\n\n'
         'Regalos que ya recibió (no repitas ninguno ni una variación cercana):'
         '\n$pastGiftList\n\n'
         'Responde exactamente con dos líneas:\n'

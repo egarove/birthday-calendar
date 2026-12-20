@@ -17,9 +17,18 @@ class EditScreen extends StatefulWidget {
 }
 
 class _EditScreenState extends State<EditScreen> {
+  static const _sexOptions = [
+    'Femenino',
+    'Masculino',
+    'Otro',
+    'Prefiero no decirlo',
+  ];
+  static const _relationshipOptions = ['Familiar', 'Pareja', 'Amigo'];
+
   // Controllers para los inputs
   final TextEditingController nameController = TextEditingController();
   final TextEditingController birthdayController = TextEditingController();
+  final TextEditingController ageController = TextEditingController();
   final TextEditingController preferenceController = TextEditingController();
   final TextEditingController pastGiftController = TextEditingController();
   final List<String> preferences = [];
@@ -27,6 +36,8 @@ class _EditScreenState extends State<EditScreen> {
 
   // Nombre original (para detectar cambios de ID)
   String originalName = '';
+  String? _sex;
+  String? _relationship;
 
   // Service de Firestore
   final firestoreService = FirestoreService();
@@ -97,6 +108,13 @@ class _EditScreenState extends State<EditScreen> {
       // el nombre original, que también permite borrar el documento anterior.
       nameController.text = argumentos['nombre'];
       birthdayController.text = argumentos['cumpleaños'];
+      ageController.text = argumentos['edad']?.toString() ?? '';
+      final savedSex = argumentos['sexo'];
+      _sex = _sexOptions.contains(savedSex) ? savedSex as String : null;
+      final savedRelationship = argumentos['relacion'];
+      _relationship = _relationshipOptions.contains(savedRelationship)
+          ? savedRelationship as String
+          : null;
       originalName = argumentos['nombre'];
 
       initialized = true;
@@ -110,11 +128,25 @@ class _EditScreenState extends State<EditScreen> {
       final loadedPreferences = await firestoreService.getBirthdayPreferences(
         birthdayName,
       );
+      const relationshipPrefix = 'Relación: ';
+      String? legacyRelationship;
+      for (final preference in loadedPreferences) {
+        if (preference.startsWith(relationshipPrefix)) {
+          final candidate = preference.substring(relationshipPrefix.length);
+          if (_relationshipOptions.contains(candidate)) {
+            legacyRelationship = candidate;
+          }
+        }
+      }
+      final tastes = loadedPreferences
+          .where((preference) => !preference.startsWith(relationshipPrefix))
+          .toList();
       if (mounted) {
         setState(() {
           preferences
             ..clear()
-            ..addAll(loadedPreferences);
+            ..addAll(tastes);
+          _relationship ??= legacyRelationship;
           preferencesError = null;
           loadingPreferences = false;
         });
@@ -212,6 +244,8 @@ class _EditScreenState extends State<EditScreen> {
   }
 
   Future<void> _predictGift() async {
+    if (!_formKey.currentState!.validate()) return;
+
     if (preferences.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -238,6 +272,9 @@ class _EditScreenState extends State<EditScreen> {
       final recommendation = await giftRecommendationService.recommendGift(
         preferences: preferences,
         pastGifts: pastGifts,
+        age: int.tryParse(ageController.text.trim()),
+        sex: _sex == 'Prefiero no decirlo' ? null : _sex,
+        relationship: _relationship,
         onDownloadProgress: (progress) {
           if (mounted) {
             setState(() {
@@ -508,6 +545,68 @@ class _EditScreenState extends State<EditScreen> {
 
                     const SizedBox(height: 25),
 
+                    TextFormField(
+                      controller: ageController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Edad',
+                        hintText: 'Ej.: 30',
+                        suffixText: 'años',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (value) {
+                        final input = value?.trim() ?? '';
+                        if (input.isEmpty) return null;
+                        final age = int.tryParse(input);
+                        if (age == null || age < 1 || age > 120) {
+                          return 'Introduce una edad entre 1 y 120 años';
+                        }
+                        return null;
+                      },
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    DropdownButtonFormField<String>(
+                      initialValue: _sex,
+                      decoration: const InputDecoration(
+                        labelText: 'Sexo',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: _sexOptions
+                          .map(
+                            (sex) =>
+                                DropdownMenuItem(value: sex, child: Text(sex)),
+                          )
+                          .toList(),
+                      onChanged: (value) => setState(() => _sex = value),
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    DropdownButtonFormField<String>(
+                      key: ValueKey(_relationship),
+                      initialValue: _relationship,
+                      decoration: const InputDecoration(
+                        labelText: '¿Qué relación tienes con esta persona?',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: _relationshipOptions
+                          .map(
+                            (relationship) => DropdownMenuItem(
+                              value: relationship,
+                              child: Text(relationship),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) =>
+                          setState(() => _relationship = value),
+                      validator: (value) =>
+                          value == null ? 'Selecciona una relación' : null,
+                    ),
+
+                    const SizedBox(height: 25),
+
                     _buildItemEditor(
                       title: 'Gustos y preferencias',
                       itemLabel: 'Añadir un gusto',
@@ -684,6 +783,9 @@ class _EditScreenState extends State<EditScreen> {
                                 await firestoreService.saveBirthday(
                                   nameController.text,
                                   birthdayController.text,
+                                  age: int.tryParse(ageController.text.trim()),
+                                  sex: _sex,
+                                  relationship: _relationship,
                                 );
                                 await firestoreService.saveBirthdayPreferences(
                                   nameController.text,
@@ -803,6 +905,7 @@ class _EditScreenState extends State<EditScreen> {
     // Liberamos memoria de los controllers
     nameController.dispose();
     birthdayController.dispose();
+    ageController.dispose();
     preferenceController.dispose();
     pastGiftController.dispose();
     super.dispose();

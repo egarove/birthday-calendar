@@ -10,6 +10,8 @@ import 'firebase_options.dart';
 
 import 'package:birthday_calendar/services/notification_services.dart';
 import 'package:birthday_calendar/services/ad_service.dart';
+import 'package:birthday_calendar/services/app_version_service.dart';
+import 'package:birthday_calendar/screens/version_update_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,21 +28,147 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
+  late Future<String?> _latestAppVersion;
+
   @override
   void initState() {
     super.initState();
     unawaited(AdService.instance.initialize());
+    _latestAppVersion = AppVersionService().getLatestVersion();
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser; //usuario actual
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'Bithday-Calendar',
-      theme: AppTheme.lightTheme(),
-      routes: AppRoutes.routes,
-      initialRoute: user != null ? 'dashboard' : AppRoutes.initialRoute,
+    return FutureBuilder<String?>(
+      future: _latestAppVersion,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return MaterialApp(
+            key: const ValueKey('version-checking'),
+            debugShowCheckedModeBanner: false,
+            title: 'Birthday Calendar',
+            theme: AppTheme.lightTheme(),
+            home: const _VersionCheckingScreen(),
+          );
+        }
+
+        if (snapshot.hasError) {
+          return MaterialApp(
+            key: const ValueKey('version-check-failed'),
+            debugShowCheckedModeBanner: false,
+            title: 'Birthday Calendar',
+            theme: AppTheme.lightTheme(),
+            home: _VersionCheckFailedScreen(
+              error: snapshot.error.toString(),
+              onRetry: _retryVersionCheck,
+            ),
+          );
+        }
+
+        final latestVersion = snapshot.data;
+        if (latestVersion != null &&
+            latestVersion != AppVersionService.currentVersion) {
+          return MaterialApp(
+            key: const ValueKey('version-update-required'),
+            debugShowCheckedModeBanner: false,
+            title: 'Birthday Calendar',
+            theme: AppTheme.lightTheme(),
+            home: VersionUpdateScreen(
+              currentVersion: AppVersionService.currentVersion,
+              latestVersion: latestVersion,
+            ),
+          );
+        }
+
+        final user = FirebaseAuth.instance.currentUser;
+        return MaterialApp(
+          key: const ValueKey('birthday-calendar'),
+          debugShowCheckedModeBanner: false,
+          title: 'Bithday-Calendar',
+          theme: AppTheme.lightTheme(),
+          routes: AppRoutes.routes,
+          initialRoute: user != null ? 'dashboard' : AppRoutes.initialRoute,
+        );
+      },
+    );
+  }
+
+  void _retryVersionCheck() {
+    setState(() {
+      _latestAppVersion = AppVersionService().getLatestVersion();
+    });
+  }
+}
+
+class _VersionCheckingScreen extends StatelessWidget {
+  const _VersionCheckingScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 16),
+            Text('Comprobando la versión...'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _VersionCheckFailedScreen extends StatelessWidget {
+  const _VersionCheckFailedScreen({required this.error, required this.onRetry});
+
+  final String error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.cloud_off,
+                  size: 64,
+                  color: AppTheme.primaryColor,
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  'No se pudo comprobar la versión',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Comprueba tu conexión e inténtalo de nuevo para poder '
+                  'usar la aplicación.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  error,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: onRetry,
+                  child: const Text('Reintentar'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

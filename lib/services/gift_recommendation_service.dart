@@ -4,9 +4,9 @@ import 'package:llamadart/llamadart.dart';
 
 class GiftRecommendationService {
   static const _modelSource =
-      'hf://Qwen/Qwen2.5-0.5B-Instruct-GGUF'
-      '@9217f5db79a29953eb74d5343926648285ec7e67/'
-      'qwen2.5-0.5b-instruct-q4_k_m.gguf';
+      'hf://bartowski/google_gemma-3-1b-it-GGUF'
+      '@116f76234503685a98f572982177b11d44ec8ff1/'
+      'google_gemma-3-1b-it-Q4_K_M.gguf';
 
   LlamaEngine? _engine;
   Future<LlamaEngine>? _loadingEngine;

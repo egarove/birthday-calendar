@@ -548,7 +548,7 @@ class _EditScreenState extends State<EditScreen> {
                     ],
                     const SizedBox(height: 8),
                     const Text(
-                      'La primera vez se descargará un modelo de unos 491 MB. '
+                      'La primera vez se descargará un modelo de unos 1 GB. '
                       'Después, las recomendaciones se generan en el dispositivo.',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 12),

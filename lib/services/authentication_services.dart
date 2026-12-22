@@ -194,6 +194,7 @@ class AuthService {
 
   Future<bool> updateProfile({
     required String email,
+    required String displayName,
     required DateTime? birthday,
     required List<String> preferences,
   }) async {
@@ -214,6 +215,7 @@ class AuthService {
 
     final data = <String, dynamic>{
       'email': user.email,
+      'displayName': displayName.trim(),
       'gustos': preferences
           .map((preference) => preference.trim())
           .where((preference) => preference.isNotEmpty)

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_links/app_links.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:birthday_calendar/theme/app_theme.dart';
@@ -12,6 +13,7 @@ import 'package:birthday_calendar/services/notification_services.dart';
 import 'package:birthday_calendar/services/ad_service.dart';
 import 'package:birthday_calendar/services/app_version_service.dart';
 import 'package:birthday_calendar/screens/version_update_screen.dart';
+import 'package:birthday_calendar/services/shared_birthday_invite.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,12 +31,74 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   late Future<String?> _latestAppVersion;
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  late final AppLinks _appLinks;
+  StreamSubscription<Uri>? _linkSubscription;
+  String? _initialRouteName;
 
   @override
   void initState() {
     super.initState();
     unawaited(AdService.instance.initialize());
     _latestAppVersion = AppVersionService().getLatestVersion();
+    _appLinks = AppLinks();
+    _linkSubscription = _appLinks.uriLinkStream.listen(
+      _handleIncomingLink,
+      onError: (Object error) {
+        debugPrint('No se pudo recibir el enlace compartido: $error');
+      },
+    );
+    unawaited(_loadInitialLink());
+  }
+
+  Future<void> _loadInitialLink() async {
+    try {
+      final initialLink = await _appLinks.getInitialLink();
+      if (initialLink != null) {
+        _handleIncomingLink(initialLink);
+      }
+    } catch (error) {
+      debugPrint('No se pudo leer el enlace inicial: $error');
+    }
+  }
+
+  void _handleIncomingLink(Uri uri) {
+    final invite = SharedBirthdayInvite.fromUri(uri);
+    if (invite == null) return;
+
+    SharedBirthdayInvite.pending = invite;
+    final navigator = _navigatorKey.currentState;
+    if (navigator == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final readyNavigator = _navigatorKey.currentState;
+        final targetRoute = FirebaseAuth.instance.currentUser == null
+            ? 'login'
+            : 'dashboard';
+        if (readyNavigator == null || _initialRouteName == targetRoute) return;
+        _navigateToInvite(readyNavigator, targetRoute);
+      });
+      return;
+    }
+
+    final targetRoute = FirebaseAuth.instance.currentUser == null
+        ? 'login'
+        : 'dashboard';
+    _navigateToInvite(navigator, targetRoute);
+  }
+
+  void _navigateToInvite(NavigatorState navigator, String targetRoute) {
+    if (targetRoute == 'login') {
+      navigator.pushNamed('login');
+    } else {
+      navigator.pushNamedAndRemoveUntil('dashboard', (route) => false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _linkSubscription?.cancel();
+    super.dispose();
   }
 
   @override
@@ -81,13 +145,20 @@ class _MyAppState extends State<MyApp> {
         }
 
         final user = FirebaseAuth.instance.currentUser;
+        final initialRoute = user != null
+            ? 'dashboard'
+            : SharedBirthdayInvite.pending != null
+            ? 'login'
+            : AppRoutes.initialRoute;
+        _initialRouteName = initialRoute;
         return MaterialApp(
           key: const ValueKey('birthday-calendar'),
           debugShowCheckedModeBanner: false,
           title: 'Bithday-Calendar',
           theme: AppTheme.lightTheme(),
+          navigatorKey: _navigatorKey,
           routes: AppRoutes.routes,
-          initialRoute: user != null ? 'dashboard' : AppRoutes.initialRoute,
+          initialRoute: initialRoute,
         );
       },
     );

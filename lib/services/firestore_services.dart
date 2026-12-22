@@ -28,6 +28,49 @@ class FirestoreService {
         .set(data);
   }
 
+  Future<bool> addSharedBirthday(String name, String birthday) async {
+    final user = authentication.currentUser;
+    if (user == null) {
+      throw StateError('Inicia sesión para añadir este cumpleaños');
+    }
+
+    final normalizedName = name.trim();
+    if (normalizedName.isEmpty ||
+        normalizedName.length > 100 ||
+        normalizedName.contains('/')) {
+      throw ArgumentError('El nombre compartido no es válido');
+    }
+
+    final parts = birthday.split('-');
+    final day = parts.length == 2 ? int.tryParse(parts[0]) : null;
+    final month = parts.length == 2 ? int.tryParse(parts[1]) : null;
+    if (day == null || month == null) {
+      throw ArgumentError('La fecha compartida no es válida');
+    }
+    final parsedDate = DateTime(2000, month, day);
+    if (parsedDate.day != day || parsedDate.month != month) {
+      throw ArgumentError('La fecha compartida no es válida');
+    }
+
+    final birthdayReference = firestore
+        .collection('usuarios')
+        .doc(user.uid)
+        .collection('cumpleaños')
+        .doc(normalizedName);
+    return firestore.runTransaction<bool>((transaction) async {
+      final existingBirthday = await transaction.get(birthdayReference);
+      if (existingBirthday.exists) return false;
+
+      transaction.set(birthdayReference, {
+        'nombre': normalizedName,
+        'cumpleaños': birthday,
+        'sexo': null,
+        'relacion': null,
+      });
+      return true;
+    });
+  }
+
   // devuelve los cumpleaños del usuario actual
   Future<List> getBirthdays() async {
     List birthdays = [];

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:birthday_calendar/services/firestore_services.dart';
+import 'package:birthday_calendar/services/shared_birthday_invite.dart';
 import 'package:birthday_calendar/theme/app_theme.dart';
 import 'package:birthday_calendar/services/notification_services.dart';
 
@@ -51,6 +52,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     // Cargamos los cumpleaños una sola vez al iniciar la pantalla
     birthdaysFuture = firestoreService.getBirthdays();
+
+    _consumeSharedBirthdayInvite();
 
     // Inicializar y pedir permisos de notificaciones al arrancar
     _setupNotifications();
@@ -196,21 +199,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   /// Refresca los datos desde Firestore y reprograma las notificaciones locales
-  void refreshBirthdays() {
+  void refreshBirthdays({bool showNotificationMessage = true}) {
     final refreshedBirthdays = firestoreService.getBirthdays();
     setState(() {
       birthdaysFuture = refreshedBirthdays;
     });
-    _rescheduleNotifications(refreshedBirthdays);
+    _rescheduleNotifications(
+      refreshedBirthdays,
+      showMessage: showNotificationMessage,
+    );
   }
 
-  Future<void> _rescheduleNotifications(Future<List> birthdaysLoad) async {
+  Future<void> _rescheduleNotifications(
+    Future<List> birthdaysLoad, {
+    bool showMessage = true,
+  }) async {
     try {
       final birthdays = await birthdaysLoad;
       final count = await notificationService.scheduleBirthdayNotifications(
         birthdays,
       );
-      if (mounted) {
+      if (mounted && showMessage) {
         _showSnackBar('🔔 Se han actualizado $count notificaciones');
       }
     } catch (e) {
@@ -220,6 +229,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
           isError: true,
         );
       }
+    }
+  }
+
+  Future<void> _consumeSharedBirthdayInvite() async {
+    final invite = SharedBirthdayInvite.takePending();
+    if (invite == null) return;
+
+    try {
+      final added = await firestoreService.addSharedBirthday(
+        invite.name,
+        invite.date,
+      );
+      if (!mounted) return;
+      if (added) {
+        refreshBirthdays(showNotificationMessage: false);
+        _showSnackBar('${invite.name} se ha añadido a tus cumpleaños');
+      } else {
+        _showSnackBar('${invite.name} ya está en tus cumpleaños');
+      }
+    } catch (error) {
+      if (!mounted) return;
+      _showSnackBar('No se pudo añadir el cumpleaños: $error', isError: true);
     }
   }
 

@@ -1,9 +1,12 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:birthday_calendar/services/authentication_services.dart';
 import 'package:birthday_calendar/services/firestore_services.dart';
 import 'package:birthday_calendar/services/notification_services.dart';
+import 'package:birthday_calendar/services/shared_birthday_invite.dart';
 import 'package:birthday_calendar/theme/app_theme.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -18,6 +21,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _notificationService = NotificationService();
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
+  final _shareNameController = TextEditingController();
   final _birthdayController = TextEditingController();
   final _preferenceController = TextEditingController();
   final List<String> _preferences = [];
@@ -26,6 +30,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _isLoading = true;
   bool _isSaving = false;
   bool _isSendingReset = false;
+  bool _isSharingBirthday = false;
   bool _isSigningOut = false;
   bool _isDeletingAccount = false;
   String? _loadError;
@@ -39,6 +44,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void dispose() {
     _emailController.dispose();
+    _shareNameController.dispose();
     _birthdayController.dispose();
     _preferenceController.dispose();
     super.dispose();
@@ -78,6 +84,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final user = _authService.currentUser;
       _emailController.text =
           (profile['email'] as String?) ?? user?.email ?? '';
+      _shareNameController.text =
+          (profile['displayName'] as String?) ?? user?.displayName ?? '';
       _birthday = _parseBirthday(profile['birthday'] ?? profile['cumpleaños']);
       _birthdayController.text = _birthday == null
           ? ''
@@ -151,6 +159,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       final emailChangePending = await _authService.updateProfile(
         email: _emailController.text,
+        displayName: _shareNameController.text,
         birthday: _birthday,
         preferences: _preferencesToSave(),
       );
@@ -203,6 +212,66 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (!mounted) return;
       setState(() => _isSendingReset = false);
       _showMessage('No se pudo enviar el correo: $error', isError: true);
+    }
+  }
+
+  Future<void> _shareBirthdayOnWhatsApp() async {
+    final birthday = _birthday;
+    if (birthday == null) {
+      _showMessage(
+        'Añade tu fecha de cumpleaños antes de compartirla',
+        isError: true,
+      );
+      return;
+    }
+    final name = _shareNameController.text.trim();
+    if (name.isEmpty) {
+      _showMessage(
+        'Añade tu nombre antes de compartir tu cumpleaños',
+        isError: true,
+      );
+      return;
+    }
+    if (name.length > 100 || name.contains('/')) {
+      _showMessage(
+        'El nombre debe tener 100 caracteres o menos y no incluir /',
+        isError: true,
+      );
+      return;
+    }
+
+    final date =
+        '${birthday.day.toString().padLeft(2, '0')}/'
+        '${birthday.month.toString().padLeft(2, '0')}';
+    final inviteDate =
+        '${birthday.day.toString().padLeft(2, '0')}-'
+        '${birthday.month.toString().padLeft(2, '0')}';
+    final inviteLink = SharedBirthdayInvite.createLink(
+      name: name,
+      date: inviteDate,
+    );
+    final message =
+        '¡Añádeme a tus cumpleaños! Pulsa este enlace para añadir a $name '
+        '($date): $inviteLink';
+    final whatsappUri = Uri.https('wa.me', '/', {'text': message});
+
+    setState(() => _isSharingBirthday = true);
+    try {
+      final opened = await launchUrl(
+        whatsappUri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!mounted) return;
+      if (!opened) {
+        _showMessage('No se pudo abrir WhatsApp', isError: true);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage('No se pudo abrir WhatsApp: $error', isError: true);
+    } finally {
+      if (mounted) {
+        setState(() => _isSharingBirthday = false);
+      }
     }
   }
 
@@ -444,6 +513,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           child: Column(
                             children: [
                               TextFormField(
+                                controller: _shareNameController,
+                                decoration: const InputDecoration(
+                                  labelText: 'Nombre para compartir',
+                                  helperText: 'Este nombre se guardará en el cumpleaños compartido.',
+                                  prefixIcon: Icon(Icons.person_outline),
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              TextFormField(
                                 controller: _emailController,
                                 decoration: const InputDecoration(
                                   labelText: 'Correo electrónico',
@@ -574,6 +652,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 )
                               : const Icon(Icons.lock_reset_outlined),
                           label: const Text('Cambiar contraseña por correo'),
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: _isSharingBirthday
+                              ? null
+                              : _shareBirthdayOnWhatsApp,
+                          icon: _isSharingBirthday
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const FaIcon(
+                                  FontAwesomeIcons.whatsapp,
+                                  color: Color(0xFF25D366),
+                                ),
+                          label: const Text(
+                            'Compartir mi cumpleaños por WhatsApp',
+                          ),
                         ),
                         const SizedBox(height: 28),
                         const Divider(color: AppTheme.borderColor),

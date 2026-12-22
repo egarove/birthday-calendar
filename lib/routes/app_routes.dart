@@ -9,6 +9,7 @@ class AppRoutes {
     'login': (BuildContext context) => const LoginScreen(),
     'register': (BuildContext context) => const RegisterScreen(),
     'dashboard': (BuildContext context) => const DashboardScreen(),
+    'settings': (BuildContext context) => const SettingsScreen(),
     'edit': (BuildContext context) => const EditScreen(),
     'insert': (BuildContext context) => const InsertScreen(),
     'privacy-policy': (BuildContext context) =>

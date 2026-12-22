@@ -118,6 +118,65 @@ class AuthService {
   // Usuario actual
   User? get currentUser => authentication.currentUser;
 
+  Future<Map<String, dynamic>> getCurrentUserProfile() async {
+    final user = currentUser;
+    if (user == null) {
+      throw StateError('No hay una sesión activa');
+    }
+
+    final snapshot = await firestore.collection('usuarios').doc(user.uid).get();
+    return snapshot.data() ?? <String, dynamic>{};
+  }
+
+  Future<bool> updateProfile({
+    required String email,
+    required DateTime? birthday,
+    required List<String> preferences,
+  }) async {
+    final user = currentUser;
+    if (user == null) {
+      throw StateError('No hay una sesión activa');
+    }
+
+    final normalizedEmail = email.trim();
+    if (normalizedEmail.isEmpty) {
+      throw ArgumentError('El correo electrónico es obligatorio');
+    }
+
+    final emailChangePending = user.email != normalizedEmail;
+    if (emailChangePending) {
+      await user.verifyBeforeUpdateEmail(normalizedEmail);
+    }
+
+    final data = <String, dynamic>{
+      'email': user.email,
+      'gustos': preferences
+          .map((preference) => preference.trim())
+          .where((preference) => preference.isNotEmpty)
+          .toSet()
+          .toList(),
+    };
+
+    if (birthday != null) {
+      final formattedBirthday =
+          '${birthday.day.toString().padLeft(2, '0')}-'
+          '${birthday.month.toString().padLeft(2, '0')}-${birthday.year}';
+      data.addAll({
+        'birthday': formattedBirthday,
+        'cumpleaños': formattedBirthday,
+        'birthdayDay': birthday.day,
+        'birthdayMonth': birthday.month,
+        'birthdayYear': birthday.year,
+      });
+    }
+
+    await firestore
+        .collection('usuarios')
+        .doc(user.uid)
+        .set(data, SetOptions(merge: true));
+    return emailChangePending;
+  }
+
   //mandar correo para reestablecer contraseña
   Future<void> sendPasswordResetEmail(String email) async {
     await authentication.sendPasswordResetEmail(email: email);

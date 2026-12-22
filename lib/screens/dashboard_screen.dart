@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:birthday_calendar/services/firestore_services.dart';
-import 'package:birthday_calendar/services/authentication_services.dart';
 import 'package:birthday_calendar/theme/app_theme.dart';
 import 'package:birthday_calendar/services/notification_services.dart';
 
@@ -35,7 +34,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   ];
 
   // Servicios
-  final authService = AuthService();
   final firestoreService = FirestoreService();
   final notificationService = NotificationService();
 
@@ -261,23 +259,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
         // Botones de acción
         actions: [
-          //boton para cerrar sesion y borrar notificaciones
           IconButton(
-            icon: const Icon(Icons.logout, color: AppTheme.textColor),
-            tooltip: 'Cerrar sesión',
-            onPressed: () async {
-              // Limpiar todas las notificaciones al cerrar sesión para evitar fugas de datos
-              await notificationService.cancelAllNotifications();
-              await authService.signOut();
-
-              if (context.mounted) {
-                Navigator.pushNamedAndRemoveUntil(
-                  context,
-                  'home',
-                  (route) => false,
-                );
-              }
-            },
+            icon: const Icon(
+              Icons.settings_outlined,
+              color: AppTheme.textColor,
+            ),
+            tooltip: 'Ajustes',
+            onPressed: () => Navigator.pushNamed(context, 'settings'),
           ),
         ],
       ),

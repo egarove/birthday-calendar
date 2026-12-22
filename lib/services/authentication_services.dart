@@ -118,6 +118,70 @@ class AuthService {
   // Usuario actual
   User? get currentUser => authentication.currentUser;
 
+  bool get currentUserUsesPassword =>
+      currentUser?.providerData.any(
+        (provider) => provider.providerId == 'password',
+      ) ??
+      false;
+
+  Future<void> reauthenticateCurrentUser({String? password}) async {
+    final user = currentUser;
+    if (user == null) {
+      throw StateError('No hay una sesión activa');
+    }
+
+    if (currentUserUsesPassword) {
+      final email = user.email;
+      if (email == null || password == null || password.isEmpty) {
+        throw ArgumentError('Introduce la contraseña de tu cuenta');
+      }
+      final credential = EmailAuthProvider.credential(
+        email: email,
+        password: password,
+      );
+      await user.reauthenticateWithCredential(credential);
+      return;
+    }
+
+    if (user.providerData.any(
+      (provider) => provider.providerId == 'google.com',
+    )) {
+      final googleUser = await googleSignIn.signIn();
+      if (googleUser == null) {
+        throw StateError('Se canceló la verificación con Google');
+      }
+      final googleAuth = await googleUser.authentication;
+      final credential = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
+      );
+      await user.reauthenticateWithCredential(credential);
+      return;
+    }
+
+    throw UnsupportedError(
+      'No se puede verificar este método de inicio de sesión',
+    );
+  }
+
+  Future<void> deleteCurrentAccount() async {
+    final user = currentUser;
+    if (user == null) {
+      throw StateError('No hay una sesión activa');
+    }
+
+    await user.delete();
+  }
+
+  Future<void> signOutGoogleProvider() async {
+    if (currentUser?.providerData.any(
+          (provider) => provider.providerId == 'google.com',
+        ) ??
+        false) {
+      await googleSignIn.signOut();
+    }
+  }
+
   Future<Map<String, dynamic>> getCurrentUserProfile() async {
     final user = currentUser;
     if (user == null) {

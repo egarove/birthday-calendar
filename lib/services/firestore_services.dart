@@ -86,11 +86,44 @@ class FirestoreService {
         .doc(uid)
         .collection('cumpleaños')
         .doc(name);
+    await _deleteBirthdayDocument(birthdayReference);
+  }
+
+  Future<void> deleteCurrentUserData() async {
+    final user = authentication.currentUser;
+    if (user == null) {
+      throw StateError('No hay una sesión activa');
+    }
+
+    final userReference = firestore.collection('usuarios').doc(user.uid);
+    final birthdaysCollection = userReference.collection('cumpleaños');
+    while (true) {
+      final birthdays = await birthdaysCollection.limit(450).get();
+      if (birthdays.docs.isEmpty) break;
+      for (final birthday in birthdays.docs) {
+        await _deleteBirthdayDocument(birthday.reference);
+      }
+    }
+    await userReference.delete();
+  }
+
+  Future<void> _deleteBirthdayDocument(
+    DocumentReference<Map<String, dynamic>> birthdayReference,
+  ) async {
     for (final collectionName in ['preferencias', 'regalos_pasados']) {
-      final items = await birthdayReference.collection(collectionName).get();
-      await _deleteCollectionDocuments(items.docs);
+      await _deleteCollection(birthdayReference.collection(collectionName));
     }
     await birthdayReference.delete();
+  }
+
+  Future<void> _deleteCollection(
+    CollectionReference<Map<String, dynamic>> collection,
+  ) async {
+    while (true) {
+      final documents = await collection.limit(450).get();
+      if (documents.docs.isEmpty) break;
+      await _deleteCollectionDocuments(documents.docs);
+    }
   }
 
   Future<List<String>> getBirthdayPreferences(String birthdayName) async {

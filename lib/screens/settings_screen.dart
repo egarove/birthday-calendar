@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:birthday_calendar/services/authentication_services.dart';
+import 'package:birthday_calendar/services/firestore_services.dart';
 import 'package:birthday_calendar/services/notification_services.dart';
 import 'package:birthday_calendar/theme/app_theme.dart';
 
@@ -13,6 +14,7 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   final _authService = AuthService();
+  final _firestoreService = FirestoreService();
   final _notificationService = NotificationService();
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
@@ -25,6 +27,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _isSaving = false;
   bool _isSendingReset = false;
   bool _isSigningOut = false;
+  bool _isDeletingAccount = false;
   String? _loadError;
 
   @override
@@ -233,6 +236,141 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (!mounted) return;
       setState(() => _isSigningOut = false);
       _showMessage('No se pudo cerrar la sesión: $error', isError: true);
+    }
+  }
+
+  Future<void> _deleteAccount() async {
+    final firstConfirmation = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Eliminar cuenta'),
+        content: const Text(
+          'Se eliminarán tu cuenta y todos tus datos, incluidos los '
+          'cumpleaños guardados. Esta acción no se puede deshacer.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: AppTheme.errorColor),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Continuar'),
+          ),
+        ],
+      ),
+    );
+    if (firstConfirmation != true || !mounted) return;
+
+    final confirmationController = TextEditingController();
+    final passwordController = TextEditingController();
+    final requiresPassword = _authService.currentUserUsesPassword;
+    final secondConfirmation = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        String? confirmationError;
+        String? passwordError;
+        return StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: const Text('Confirma la eliminación'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('Escribe ELIMINAR para borrar definitivamente.'),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: confirmationController,
+                    onChanged: (_) {
+                      if (confirmationError != null) {
+                        setDialogState(() => confirmationError = null);
+                      }
+                    },
+                    decoration: InputDecoration(
+                      labelText: 'Confirmación',
+                      errorText: confirmationError,
+                    ),
+                  ),
+                  if (requiresPassword) ...[
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: passwordController,
+                      obscureText: true,
+                      onChanged: (_) {
+                        if (passwordError != null) {
+                          setDialogState(() => passwordError = null);
+                        }
+                      },
+                      decoration: InputDecoration(
+                        labelText: 'Contraseña actual',
+                        errorText: passwordError,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancelar'),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: AppTheme.errorColor,
+                ),
+                onPressed: () {
+                  setDialogState(() {
+                    confirmationError =
+                        confirmationController.text.trim() == 'ELIMINAR'
+                        ? null
+                        : 'Escribe ELIMINAR para continuar';
+                    passwordError =
+                        requiresPassword && passwordController.text.isEmpty
+                        ? 'Introduce tu contraseña'
+                        : null;
+                  });
+                  if (confirmationError != null || passwordError != null) {
+                    return;
+                  }
+                  Navigator.pop(context, true);
+                },
+                child: const Text('Eliminar cuenta'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    final password = passwordController.text;
+    confirmationController.dispose();
+    passwordController.dispose();
+    if (secondConfirmation != true || !mounted) return;
+
+    setState(() => _isDeletingAccount = true);
+    try {
+      await _authService.reauthenticateCurrentUser(
+        password: requiresPassword ? password : null,
+      );
+      await _authService.signOutGoogleProvider();
+      await _notificationService.cancelAllNotifications();
+      await _firestoreService.deleteCurrentUserData();
+      await _authService.deleteCurrentAccount();
+      if (!mounted) return;
+      Navigator.pushNamedAndRemoveUntil(context, 'home', (route) => false);
+    } on FirebaseAuthException catch (error) {
+      if (!mounted) return;
+      setState(() => _isDeletingAccount = false);
+      _showMessage(
+        error.message ?? 'No se pudo verificar o eliminar la cuenta',
+        isError: true,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isDeletingAccount = false);
+      _showMessage('No se pudo eliminar la cuenta: $error', isError: true);
     }
   }
 
@@ -456,6 +594,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 )
                               : const Icon(Icons.logout),
                           label: const Text('Cerrar sesión'),
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: _isDeletingAccount ? null : _deleteAccount,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppTheme.errorColor,
+                            side: const BorderSide(color: AppTheme.errorColor),
+                          ),
+                          icon: _isDeletingAccount
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.delete_forever_outlined),
+                          label: const Text('Eliminar cuenta'),
                         ),
                       ],
                     ),

@@ -64,8 +64,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.dispose();
   }
 
-  // Las fechas se guardan como dd-mm; se unifican los separadores para aceptar
-  // tanto dd-mm como dd/mm en la búsqueda.
+  // Se unifican los separadores para aceptar fechas con guiones o barras.
   bool _matchesSearch(dynamic birthday) {
     final query = searchQuery.trim().toLowerCase().replaceAll('-', '/');
     if (query.isEmpty) return true;

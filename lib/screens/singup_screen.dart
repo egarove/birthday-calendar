@@ -91,7 +91,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       setState(() {
         _birthday = selected;
         _birthdayController.text =
-            '${selected.day.toString().padLeft(2, '0')}-${selected.month.toString().padLeft(2, '0')}';
+            '${selected.day.toString().padLeft(2, '0')}-${selected.month.toString().padLeft(2, '0')}-${selected.year}';
         _errorBirthday = null;
       });
     }
@@ -207,7 +207,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 readOnly: true,
                                 decoration: InputDecoration(
                                   labelText: 'Fecha de cumpleaños',
-                                  hintText: 'dd-mm',
+                                  hintText: 'dd-mm-aaaa',
                                   suffixIcon: IconButton(
                                     tooltip: 'Seleccionar cumpleaños',
                                     onPressed: _selectBirthday,

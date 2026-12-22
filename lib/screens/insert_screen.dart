@@ -28,7 +28,6 @@ class _InsertScreenState extends State<InsertScreen> {
   // Controllers de los inputs
   final TextEditingController nameController = TextEditingController();
   final TextEditingController birthdayController = TextEditingController();
-  final TextEditingController ageController = TextEditingController();
   final Map<String, TextEditingController> _tasteControllers = {
     for (final question in _tasteQuestions.keys)
       question: TextEditingController(),
@@ -40,11 +39,12 @@ class _InsertScreenState extends State<InsertScreen> {
   String? _relationship;
 
   Future<void> _selectBirthday() async {
+    final today = DateTime.now();
     final selected = await showDatePicker(
       context: context,
       initialDate: DateTime(2000, 1, 1),
       firstDate: DateTime(1900),
-      lastDate: DateTime(2100, 12, 31),
+      lastDate: DateTime(today.year, today.month, today.day),
       helpText: 'Selecciona el cumpleaños',
       cancelText: 'Cancelar',
       confirmText: 'Aceptar',
@@ -53,7 +53,7 @@ class _InsertScreenState extends State<InsertScreen> {
     if (selected != null) {
       setState(() {
         birthdayController.text =
-            '${selected.day.toString().padLeft(2, '0')}-${selected.month.toString().padLeft(2, '0')}';
+            '${selected.day.toString().padLeft(2, '0')}-${selected.month.toString().padLeft(2, '0')}-${selected.year}';
       });
     }
   }
@@ -105,8 +105,8 @@ class _InsertScreenState extends State<InsertScreen> {
                         readOnly: true,
                         decoration: const InputDecoration(
                           labelText: 'Cumpleaños',
-                          hintText: 'dd-mm',
-                          helperText: "Formato día-mes (dd-mm)",
+                          hintText: 'dd-mm-aaaa',
+                          helperText: 'Formato día-mes-año',
                           prefixIcon: Icon(Icons.calendar_month_outlined),
                           border: OutlineInputBorder(),
                         ),
@@ -116,7 +116,7 @@ class _InsertScreenState extends State<InsertScreen> {
                             return "La fecha es requerida";
                           }
                           if (!_isValidDateFormat(value)) {
-                            return "Formato inválido. Usa dd-mm (ej: 01-12)";
+                            return "Selecciona una fecha válida";
                           }
                           return null;
                         },
@@ -124,26 +124,6 @@ class _InsertScreenState extends State<InsertScreen> {
 
                       const SizedBox(height: 22),
 
-                      TextFormField(
-                        controller: ageController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Edad',
-                          hintText: 'Ej.: 30',
-                          suffixText: 'años',
-                          border: OutlineInputBorder(),
-                        ),
-                        validator: (value) {
-                          final input = value?.trim() ?? '';
-                          if (input.isEmpty) return null;
-                          final age = int.tryParse(input);
-                          if (age == null || age < 1 || age > 120) {
-                            return 'Introduce una edad entre 1 y 120 años';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 12),
                       DropdownButtonFormField<String>(
                         initialValue: _sex,
                         decoration: const InputDecoration(
@@ -215,7 +195,6 @@ class _InsertScreenState extends State<InsertScreen> {
                             await firestoreService.saveBirthday(
                               name,
                               birthday,
-                              age: int.tryParse(ageController.text.trim()),
                               sex: _sex,
                               relationship: _relationship,
                             );
@@ -253,7 +232,9 @@ class _InsertScreenState extends State<InsertScreen> {
   }
 
   bool _isValidDateFormat(String date) {
-    final regex = RegExp(r'^(0[1-9]|[12][0-9]|3[01])-(0[1-9]|1[012])$');
+    final regex = RegExp(
+      r'^(0[1-9]|[12][0-9]|3[01])-(0[1-9]|1[012])-(19[0-9]{2}|20[0-9]{2}|2100)$',
+    );
     if (!regex.hasMatch(date)) {
       return false;
     }
@@ -261,19 +242,13 @@ class _InsertScreenState extends State<InsertScreen> {
     final parts = date.split('-');
     final day = int.parse(parts[0]);
     final month = int.parse(parts[1]);
-
-    // Validar rangos válidos
-    if (day < 1 || day > 31 || month < 1 || month > 12) {
-      return false;
-    }
-
-    // Validar días por mes
-    final daysInMonth = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-    if (day > daysInMonth[month - 1]) {
-      return false;
-    }
-
-    return true;
+    final year = int.parse(parts[2]);
+    final birthDate = DateTime(year, month, day);
+    final today = DateTime.now();
+    return birthDate.year == year &&
+        birthDate.month == month &&
+        birthDate.day == day &&
+        !birthDate.isAfter(DateTime(today.year, today.month, today.day));
   }
 
   @override
@@ -281,7 +256,6 @@ class _InsertScreenState extends State<InsertScreen> {
     // Liberar memoria de controllers
     nameController.dispose();
     birthdayController.dispose();
-    ageController.dispose();
     for (final controller in _tasteControllers.values) {
       controller.dispose();
     }

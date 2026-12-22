@@ -19,7 +19,7 @@ class GiftRecommendationService {
   Future<String> recommendGift({
     required List<String> preferences,
     required List<String> pastGifts,
-    int? age,
+    required String birthday,
     String? sex,
     String? relationship,
     required void Function(double?) onDownloadProgress,
@@ -47,7 +47,7 @@ class GiftRecommendationService {
       final prompt = _buildPrompt(
         cleanPreferences,
         cleanPastGifts,
-        age: age,
+        age: _calculateAge(birthday),
         sex: sex,
         relationship: relationship,
       );
@@ -159,6 +159,34 @@ class GiftRecommendationService {
         'Responde exactamente con dos líneas:\n'
         'REGALO: <nombre breve del regalo>\n'
         'MOTIVO: <una frase breve que explique por qué encaja>.';
+  }
+
+  int? _calculateAge(String birthday) {
+    final parts = birthday.split('-');
+    if (parts.length != 3) return null;
+
+    final day = int.tryParse(parts[0]);
+    final month = int.tryParse(parts[1]);
+    final year = int.tryParse(parts[2]);
+    if (day == null || month == null || year == null) return null;
+
+    final dateOfBirth = DateTime(year, month, day);
+    if (dateOfBirth.year != year ||
+        dateOfBirth.month != month ||
+        dateOfBirth.day != day) {
+      return null;
+    }
+
+    final today = DateTime.now();
+    if (dateOfBirth.isAfter(DateTime(today.year, today.month, today.day))) {
+      return null;
+    }
+
+    var age = today.year - year;
+    if (today.month < month || (today.month == month && today.day < day)) {
+      age--;
+    }
+    return age;
   }
 
   String _extractGiftName(String response) {

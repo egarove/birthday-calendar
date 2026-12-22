@@ -29,11 +29,13 @@ class AuthService {
       final parts = birthday.split('-');
       final day = int.tryParse(parts[0]);
       final month = int.tryParse(parts[1]);
-      if (day != null && month != null) {
+      final year = parts.length == 3 ? int.tryParse(parts[2]) : null;
+      if (day != null && month != null && (parts.length == 2 || year != null)) {
         data['birthday'] = birthday;
         data['cumpleaños'] = birthday;
         data['birthdayDay'] = day;
         data['birthdayMonth'] = month;
+        if (year != null) data['birthdayYear'] = year;
       }
     }
 

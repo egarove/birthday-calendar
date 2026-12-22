@@ -28,7 +28,6 @@ class _EditScreenState extends State<EditScreen> {
   // Controllers para los inputs
   final TextEditingController nameController = TextEditingController();
   final TextEditingController birthdayController = TextEditingController();
-  final TextEditingController ageController = TextEditingController();
   final TextEditingController preferenceController = TextEditingController();
   final TextEditingController pastGiftController = TextEditingController();
   final List<String> preferences = [];
@@ -108,7 +107,6 @@ class _EditScreenState extends State<EditScreen> {
       // el nombre original, que también permite borrar el documento anterior.
       nameController.text = argumentos['nombre'];
       birthdayController.text = argumentos['cumpleaños'];
-      ageController.text = argumentos['edad']?.toString() ?? '';
       final savedSex = argumentos['sexo'];
       _sex = _sexOptions.contains(savedSex) ? savedSex as String : null;
       final savedRelationship = argumentos['relacion'];
@@ -210,26 +208,36 @@ class _EditScreenState extends State<EditScreen> {
   Future<void> _selectBirthday() async {
     var initialDate = DateTime(2000, 1, 1);
     final parts = birthdayController.text.split('-');
-    if (parts.length == 2) {
+    if (parts.length == 2 || parts.length == 3) {
       final day = int.tryParse(parts[0]);
       final month = int.tryParse(parts[1]);
+      final year = parts.length == 3 ? int.tryParse(parts[2]) : 2000;
       if (day != null &&
           month != null &&
+          year != null &&
           day >= 1 &&
           month >= 1 &&
           month <= 12) {
         final daysInMonth = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
         if (day <= daysInMonth[month - 1]) {
-          initialDate = DateTime(2000, month, day);
+          initialDate = DateTime(year, month, day);
         }
       }
+    }
+    final today = DateTime.now();
+    final firstSelectableDate = DateTime(1900);
+    final lastSelectableDate = DateTime(today.year, today.month, today.day);
+    if (initialDate.isBefore(firstSelectableDate)) {
+      initialDate = firstSelectableDate;
+    } else if (initialDate.isAfter(lastSelectableDate)) {
+      initialDate = lastSelectableDate;
     }
 
     final selected = await showDatePicker(
       context: context,
       initialDate: initialDate,
-      firstDate: DateTime(1900),
-      lastDate: DateTime(2100, 12, 31),
+      firstDate: firstSelectableDate,
+      lastDate: lastSelectableDate,
       helpText: 'Selecciona el cumpleaños',
       cancelText: 'Cancelar',
       confirmText: 'Aceptar',
@@ -238,7 +246,7 @@ class _EditScreenState extends State<EditScreen> {
     if (selected != null) {
       setState(() {
         birthdayController.text =
-            '${selected.day.toString().padLeft(2, '0')}-${selected.month.toString().padLeft(2, '0')}';
+            '${selected.day.toString().padLeft(2, '0')}-${selected.month.toString().padLeft(2, '0')}-${selected.year}';
       });
     }
   }
@@ -272,7 +280,7 @@ class _EditScreenState extends State<EditScreen> {
       final recommendation = await giftRecommendationService.recommendGift(
         preferences: preferences,
         pastGifts: pastGifts,
-        age: int.tryParse(ageController.text.trim()),
+        birthday: birthdayController.text.trim(),
         sex: _sex == 'Prefiero no decirlo' ? null : _sex,
         relationship: _relationship,
         onDownloadProgress: (progress) {
@@ -527,8 +535,8 @@ class _EditScreenState extends State<EditScreen> {
                       readOnly: true,
                       decoration: const InputDecoration(
                         labelText: "Cumpleaños",
-                        hintText: "01-12",
-                        helperText: "Formato día-mes (dd-mm)",
+                        hintText: "01-12-1990",
+                        helperText: "Formato día-mes-año",
                         border: OutlineInputBorder(),
                       ),
                       onTap: _selectBirthday,
@@ -537,33 +545,13 @@ class _EditScreenState extends State<EditScreen> {
                           return "La fecha es requerida";
                         }
                         if (!_isValidDateFormat(value)) {
-                          return "Formato inválido. Usa dd-mm (ej: 01-12)";
+                          return "Selecciona una fecha válida";
                         }
                         return null;
                       },
                     ),
 
                     const SizedBox(height: 25),
-
-                    TextFormField(
-                      controller: ageController,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Edad',
-                        hintText: 'Ej.: 30',
-                        suffixText: 'años',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (value) {
-                        final input = value?.trim() ?? '';
-                        if (input.isEmpty) return null;
-                        final age = int.tryParse(input);
-                        if (age == null || age < 1 || age > 120) {
-                          return 'Introduce una edad entre 1 y 120 años';
-                        }
-                        return null;
-                      },
-                    ),
 
                     const SizedBox(height: 12),
 
@@ -783,7 +771,6 @@ class _EditScreenState extends State<EditScreen> {
                                 await firestoreService.saveBirthday(
                                   nameController.text,
                                   birthdayController.text,
-                                  age: int.tryParse(ageController.text.trim()),
                                   sex: _sex,
                                   relationship: _relationship,
                                 );
@@ -862,28 +849,36 @@ class _EditScreenState extends State<EditScreen> {
   }
 
   bool _isValidDateFormat(String date) {
-    final regex = RegExp(r'^(0[1-9]|[12][0-9]|3[01])-(0[1-9]|1[012])$');
-    if (!regex.hasMatch(date)) {
-      return false;
-    }
-
     final parts = date.split('-');
+    if (parts.length == 2) {
+      // Se admiten fechas antiguas sin año hasta que se actualicen.
+      final legacyPattern = RegExp(
+        r'^(0[1-9]|[12][0-9]|3[01])-(0[1-9]|1[012])$',
+      );
+      if (!legacyPattern.hasMatch(date)) return false;
+
+      final day = int.parse(parts[0]);
+      final month = int.parse(parts[1]);
+      final daysInMonth = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+      return day <= daysInMonth[month - 1];
+    }
+    if (parts.length != 3) return false;
+
+    final birthdayPattern = RegExp(
+      r'^(0[1-9]|[12][0-9]|3[01])-(0[1-9]|1[012])-(19[0-9]{2}|20[0-9]{2}|2100)$',
+    );
+    if (!birthdayPattern.hasMatch(date)) return false;
+
     final day = int.parse(parts[0]);
     final month = int.parse(parts[1]);
+    final year = int.parse(parts[2]);
+    final birthDate = DateTime(year, month, day);
+    final today = DateTime.now();
 
-    // Validar rangos válidos
-    if (day < 1 || day > 31 || month < 1 || month > 12) {
-      return false;
-    }
-
-    // Se permite el 29 de febrero porque los cumpleaños se repiten cada año.
-    // Validar días por mes
-    final daysInMonth = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-    if (day > daysInMonth[month - 1]) {
-      return false;
-    }
-
-    return true;
+    return birthDate.year == year &&
+        birthDate.month == month &&
+        birthDate.day == day &&
+        !birthDate.isAfter(DateTime(today.year, today.month, today.day));
   }
 
   @override
@@ -905,7 +900,6 @@ class _EditScreenState extends State<EditScreen> {
     // Liberamos memoria de los controllers
     nameController.dispose();
     birthdayController.dispose();
-    ageController.dispose();
     preferenceController.dispose();
     pastGiftController.dispose();
     super.dispose();

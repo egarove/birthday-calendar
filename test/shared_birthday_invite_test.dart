@@ -8,11 +8,24 @@ void main() {
       date: '05-08',
     );
 
-    final invite = SharedBirthdayInvite.fromUri(link);
+    expect(link.scheme, 'https');
+    expect(link.host, 'birthday-calendar-57a54.web.app');
 
-    expect(invite?.name, 'Ana María');
-    expect(invite?.date, '05-08');
+    expect(link.queryParameters['name'], 'Ana María');
+    expect(link.queryParameters['date'], '05-08');
   });
+
+  test(
+    'invite parser accepts the app deep link produced by the hosting page',
+    () {
+      final invite = SharedBirthdayInvite.fromUri(
+        Uri.parse('birthdaycalendar://add?name=Ana%20Mar%C3%ADa&date=05-08'),
+      );
+
+      expect(invite?.name, 'Ana María');
+      expect(invite?.date, '05-08');
+    },
+  );
 
   test('invite parser rejects invalid scheme and calendar dates', () {
     expect(

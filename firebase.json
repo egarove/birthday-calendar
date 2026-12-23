@@ -1,1 +1,37 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"birthday-calendar-57a54","appId":"1:532653842811:android:232bb9a33a1e050d0b9dde","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"birthday-calendar-57a54","configurations":{"android":"1:532653842811:android:232bb9a33a1e050d0b9dde","ios":"1:532653842811:ios:98cc34bf079088d70b9dde","macos":"1:532653842811:ios:98cc34bf079088d70b9dde","web":"1:532653842811:web:a883091368f420830b9dde","windows":"1:532653842811:web:5979ccbf31f9b17d0b9dde"}}}}}}
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "birthday-calendar-57a54",
+          "appId": "1:532653842811:android:232bb9a33a1e050d0b9dde",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "birthday-calendar-57a54",
+          "configurations": {
+            "android": "1:532653842811:android:232bb9a33a1e050d0b9dde",
+            "ios": "1:532653842811:ios:98cc34bf079088d70b9dde",
+            "macos": "1:532653842811:ios:98cc34bf079088d70b9dde",
+            "web": "1:532653842811:web:a883091368f420830b9dde",
+            "windows": "1:532653842811:web:5979ccbf31f9b17d0b9dde"
+          }
+        }
+      }
+    }
+  },
+  "hosting": {
+    "public": "public",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ]
+  }
+}

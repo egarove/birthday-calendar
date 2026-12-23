@@ -2,5 +2,5 @@
 -Que aprenda a medida que las personas utilizan la app (no se si es posible)
 -Añadir Google Ads
 -Publicar en App Store (25$ pago unico)
--Exportar mi propio cumpleaños a mis amigos
--La edad se saca del cumpleaños
+-Exportar mi propio cumpleaños a mis amigos- falta testear
+-de momento el "borrar" todos mis datos muestra una pantalla de error (AUNQUE REALMENTE SÍ BORRA)

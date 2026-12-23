@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#fff6ec">
+    <title>Añadir cumpleaños | Birthday Calendar</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap" rel="stylesheet">
+    <style>
+      :root {
+        color-scheme: light;
+        --cream: #fff6ec;
+        --plum: #2a1e3a;
+        --muted: #6a5b78;
+        --line: #f0dfcb;
+        --coral: #d63a47;
+        --coral-dark: #8f1f2b;
+        --display: "Fredoka", ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--cream);
+        color: var(--plum);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+
+      .bunting { display: block; width: 100%; height: 64px; }
+
+      main {
+        width: min(100%, 440px);
+        margin: 0 auto;
+        padding: 20px 24px 56px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-family: var(--display);
+        font-weight: 600;
+        font-size: 18px;
+      }
+      .brand svg { display: block; }
+
+      .leaf {
+        width: 104px;
+        margin: 44px 0 30px 4px;
+        border: 2px solid var(--plum);
+        border-radius: 18px;
+        background: #fff;
+        box-shadow: 6px 6px 0 var(--line);
+        overflow: hidden;
+        text-align: center;
+        transform: rotate(-4deg);
+      }
+      .leaf-month {
+        display: block;
+        padding: 5px 0 4px;
+        background: var(--coral);
+        color: #fff;
+        font-family: var(--display);
+        font-weight: 600;
+        font-size: 16px;
+      }
+      .leaf-day {
+        display: block;
+        padding: 2px 0 8px;
+        font-family: var(--display);
+        font-weight: 600;
+        font-size: 56px;
+        line-height: 1.1;
+      }
+
+      h1 {
+        margin: 44px 0 0;
+        font-family: var(--display);
+        font-weight: 600;
+        font-size: 34px;
+        line-height: 1.12;
+        overflow-wrap: anywhere;
+        text-wrap: balance;
+      }
+      .leaf:not([hidden]) + h1 { margin-top: 0; }
+
+      #description {
+        margin: 14px 0 0;
+        max-width: 34ch;
+        font-size: 17px;
+        line-height: 1.5;
+        color: var(--muted);
+      }
+
+      #open-app {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 56px;
+        margin-top: 32px;
+        border-radius: 28px;
+        background:
+          linear-gradient(rgba(255,255,255,.24), rgba(255,255,255,0) 55%),
+          radial-gradient(circle at 9% 30%, #ffc531 0 4px, transparent 4.5px),
+          radial-gradient(circle at 15% 74%, #7fe0c1 0 3px, transparent 3.5px),
+          radial-gradient(circle at 91% 28%, #ffb8e0 0 4px, transparent 4.5px),
+          radial-gradient(circle at 85% 72%, #ffe08a 0 3px, transparent 3.5px),
+          var(--coral);
+        box-shadow: 0 5px 0 var(--coral-dark);
+        color: #fff;
+        font-size: 16px;
+        font-weight: 700;
+        text-decoration: none;
+        transition: transform .08s, box-shadow .08s;
+      }
+      #open-app:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--coral-dark); }
+      #open-app:focus-visible { outline: 3px solid var(--plum); outline-offset: 4px; }
+
+      #status {
+        min-height: 24px;
+        margin: 22px 0 0;
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--muted);
+      }
+
+      [hidden] { display: none !important; }
+
+      @media (prefers-reduced-motion: reduce) {
+        #open-app { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <svg class="bunting" aria-hidden="true" focusable="false">
+      <defs>
+        <pattern id="flags" width="360" height="64" patternUnits="userSpaceOnUse">
+          <path d="M0 6q30 14 60 0M60 6q30 14 60 0M120 6q30 14 60 0M180 6q30 14 60 0M240 6q30 14 60 0M300 6q30 14 60 0" fill="none" stroke="#d9b98f" stroke-width="2"/>
+          <path d="M10 10h40L30 50z" fill="#ffb8b8"/>
+          <path d="M70 10h40L90 50z" fill="#bfebd7"/>
+          <path d="M130 10h40L150 50z" fill="#dcd0ff"/>
+          <path d="M190 10h40L210 50z" fill="#ffe08a"/>
+          <path d="M250 10h40L270 50z" fill="#bfe3ff"/>
+          <path d="M310 10h40L330 50z" fill="#ffd2be"/>
+        </pattern>
+      </defs>
+      <rect width="100%" height="64" fill="url(#flags)"/>
+    </svg>
+
+    <main>
+      <div class="brand">
+        <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
+          <rect width="36" height="36" rx="12" fill="#d63a47" transform="rotate(-6 18 18)"/>
+          <g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 7c1 1.2 1 2.1 0 3-1-.9-1-1.8 0-3zM18 12v3M10 27h16M9.500 21v6M26.500 21v6M12 15h12a2 2 0 012 2v4H10v-4a2 2 0 012-2zM10 21q2 2 4 0t4 0 4 0 4 0"/>
+          </g>
+        </svg>
+        Birthday Calendar
+      </div>
+
+      <div class="leaf" id="leaf" aria-hidden="true" hidden>
+        <span class="leaf-month" id="leaf-month"></span>
+        <span class="leaf-day" id="leaf-day"></span>
+      </div>
+
+      <h1 id="title">Añadir un cumpleaños</h1>
+      <p id="description">Abre este enlace desde tu dispositivo para guardar el cumpleaños en Birthday Calendar.</p>
+      <a id="open-app" href="#" hidden>Guardar en la app</a>
+      <p id="status" role="status" aria-live="polite"></p>
+    </main>
+
+    <script>
+      const title = document.querySelector('#title');
+      const description = document.querySelector('#description');
+      const openApp = document.querySelector('#open-app');
+      const status = document.querySelector('#status');
+      const leaf = document.querySelector('#leaf');
+      const params = new URLSearchParams(window.location.search);
+      const name = (params.get('name') || '').trim();
+      const date = params.get('date') || '';
+      const dateMatch = /^(0[1-9]|[12][0-9]|3[01])-(0[1-9]|1[0-2])$/.exec(date);
+
+      const monthsLong = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+      const monthsShort = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+      function showError(message) {
+        title.textContent = 'Este enlace no funciona';
+        description.textContent = message + ' Pide que te lo vuelvan a compartir.';
+      }
+
+      if (!name || name.length > 100 || name.includes('/') || !dateMatch) {
+        showError('Faltan datos o el cumpleaños compartido no es válido.');
+      } else {
+        const [, dayText, monthText] = dateMatch;
+        const day = Number(dayText);
+        const month = Number(monthText);
+        const parsedDate = new Date(Date.UTC(2000, month - 1, day));
+        if (parsedDate.getUTCDate() !== day || parsedDate.getUTCMonth() !== month - 1) {
+          showError('La fecha compartida no existe en el calendario.');
+        } else {
+          title.textContent = `Cumpleaños de ${name}`;
+          description.textContent = `Es el ${day} de ${monthsLong[month - 1]}. Guárdalo en Birthday Calendar para que no se te pase.`;
+          document.querySelector('#leaf-month').textContent = monthsShort[month - 1];
+          document.querySelector('#leaf-day').textContent = day;
+          leaf.hidden = false;
+
+          const appUrl = new URL('birthdaycalendar://add');
+          appUrl.searchParams.set('name', name);
+          appUrl.searchParams.set('date', date);
+          openApp.href = appUrl.toString();
+          openApp.hidden = false;
+          openApp.addEventListener('click', () => {
+            status.textContent = 'Si no se abre la aplicación, comprueba que esté instalada.';
+          });
+        }
+      }
+    </script>
+  </body>
+</html>

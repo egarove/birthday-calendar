@@ -6,11 +6,11 @@ class SharedBirthdayInvite {
   final String name;
   final String date;
 
-  static Uri createLink({required String name, required String date}) => Uri(
-    scheme: 'birthdaycalendar',
-    host: 'add',
-    queryParameters: {'name': name.trim(), 'date': date},
-  );
+  static Uri createLink({required String name, required String date}) =>
+      Uri.https('birthday-calendar-57a54.web.app', '/', {
+        'name': name.trim(),
+        'date': date,
+      });
 
   static SharedBirthdayInvite? fromUri(Uri uri) {
     if (uri.scheme != 'birthdaycalendar' || uri.host != 'add') return null;

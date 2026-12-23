@@ -1,0 +1,193 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Un usuario solo puede acceder a los documentos de su propia cuenta.
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    // Valida dd-MM o dd-MM-yyyy para cumpleaños de contactos.
+    function validBirthdayDate(value) {
+      return value is string && (
+        value.matches('^(0[1-9]|[12][0-9]|3[01])-(01|03|05|07|08|10|12)(-(19[0-9]{2}|20[0-9]{2}|2100))?$') ||
+        value.matches('^(0[1-9]|[12][0-9]|30)-(04|06|09|11)(-(19[0-9]{2}|20[0-9]{2}|2100))?$') ||
+        value.matches('^(0[1-9]|1[0-9]|2[0-9])-02(-(19[0-9]{2}|20[0-9]{2}|2100))?$')
+      );
+    }
+
+    // El perfil del usuario puede guardar dd-MM o dd-MM-yyyy.
+    function validUserBirthdayDate(value) {
+      return value is string && (
+        value.matches('^(0[1-9]|[12][0-9]|3[01])-(01|03|05|07|08|10|12)(-[0-9]{4})?$') ||
+        value.matches('^(0[1-9]|[12][0-9]|30)-(04|06|09|11)(-[0-9]{4})?$') ||
+        value.matches('^(0[1-9]|1[0-9]|2[0-9])-02(-[0-9]{4})?$')
+      );
+    }
+
+    // Comprueba los campos de perfil que escribe Ajustes y los datos de registro.
+    function validUserProfile(userId) {
+      return request.resource.data.keys().hasAll([
+          'uid', 'email', 'createdAt', 'provider'
+        ])
+        && request.resource.data.uid == userId
+        && (request.resource.data.email == null
+            || request.resource.data.email is string)
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.provider is string
+        && (!('displayName' in request.resource.data)
+            || (request.resource.data.displayName is string
+                && request.resource.data.displayName.size() <= 100))
+        && (!('gustos' in request.resource.data)
+            || request.resource.data.gustos is list)
+        && (!('birthday' in request.resource.data)
+            || validUserBirthdayDate(request.resource.data.birthday))
+        && (!('cumpleaños' in request.resource.data)
+            || validUserBirthdayDate(request.resource.data['cumpleaños']))
+        && (!('birthday' in request.resource.data)
+            || !('cumpleaños' in request.resource.data)
+            || request.resource.data.birthday
+                == request.resource.data['cumpleaños'])
+        && (!('birthdayDay' in request.resource.data)
+            || (request.resource.data.birthdayDay is int
+                && request.resource.data.birthdayDay >= 1
+                && request.resource.data.birthdayDay <= 31))
+        && (!('birthdayMonth' in request.resource.data)
+            || (request.resource.data.birthdayMonth is int
+                && request.resource.data.birthdayMonth >= 1
+                && request.resource.data.birthdayMonth <= 12))
+        && (!('birthdayYear' in request.resource.data)
+            || (request.resource.data.birthdayYear is int
+                && request.resource.data.birthdayYear >= 1900
+                && request.resource.data.birthdayYear <= 2100));
+    }
+
+    // Comprueba los campos opcionales de edad, sexo y relación de un contacto.
+    function validBirthday(birthdayId) {
+      return request.resource.data.keys().hasAll(['nombre', 'cumpleaños'])
+        && request.resource.data.keys().hasOnly([
+          'nombre', 'cumpleaños', 'edad', 'sexo', 'relacion'
+        ])
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre == birthdayId
+        && validBirthdayDate(request.resource.data['cumpleaños'])
+        && (
+          !('edad' in request.resource.data)
+          || request.resource.data.edad == null
+          || (
+            request.resource.data.edad is int
+            && request.resource.data.edad >= 1
+            && request.resource.data.edad <= 120
+          )
+        )
+        && (
+          !('sexo' in request.resource.data)
+          || request.resource.data.sexo == null
+          || request.resource.data.sexo in [
+            'Femenino', 'Masculino', 'Otro', 'Prefiero no decirlo'
+          ]
+        )
+        && (
+          !('relacion' in request.resource.data)
+          || request.resource.data.relacion == null
+          || request.resource.data.relacion in [
+            'Familiar', 'Pareja', 'Amigo'
+          ]
+        );
+    }
+
+    // Confirma que las subcolecciones pertenecen a un cumpleaños del usuario.
+    function birthdayExists(userId, collectionName, birthdayId) {
+      return isOwner(userId)
+        && collectionName == 'cumpleaños'
+        && exists(
+          /databases/$(database)/documents/usuarios/$(userId)/$(collectionName)/$(birthdayId)
+        );
+    }
+
+    // Valida documentos de gustos y regalos guardados para cada contacto.
+    function validItem(collectionName) {
+      return (
+        collectionName == 'preferencias'
+        && request.resource.data.keys().hasOnly(['gusto'])
+        && request.resource.data.keys().hasAll(['gusto'])
+        && request.resource.data.gusto is string
+        && request.resource.data.gusto.size() > 0
+      ) || (
+        collectionName == 'regalos_pasados'
+        && request.resource.data.keys().hasOnly(['regalo'])
+        && request.resource.data.keys().hasAll(['regalo'])
+        && request.resource.data.regalo is string
+        && request.resource.data.regalo.size() > 0
+      );
+    }
+
+    // La versión de la app se consulta públicamente.
+    match /last_version/last_version {
+      allow get: if true;
+    }
+
+    // Perfil privado: el propietario puede actualizar sus datos y eliminarlo.
+    match /usuarios/{userId} {
+      allow read: if isOwner(userId);
+
+      // Admite tanto el perfil completo de registro como la marca de última visita.
+      allow create: if isOwner(userId) && (
+        (
+          request.resource.data.keys().hasOnly([
+            'uid', 'email', 'createdAt', 'provider', 'displayName',
+            'birthday', 'cumpleaños', 'birthdayDay', 'birthdayMonth',
+            'birthdayYear', 'gustos'
+          ])
+          && validUserProfile(userId)
+        ) ||
+        (
+          request.resource.data.keys().hasOnly(['ultima_visita'])
+          && request.resource.data.ultima_visita is timestamp
+        )
+      );
+
+      // Separa la actualización de última visita de los cambios del perfil.
+      allow update: if isOwner(userId) && (
+        (
+          request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly(['ultima_visita'])
+          && request.resource.data.ultima_visita is timestamp
+        ) ||
+        (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'email', 'displayName', 'gustos', 'birthday', 'cumpleaños',
+            'birthdayDay', 'birthdayMonth', 'birthdayYear'
+          ])
+          && validUserProfile(userId)
+        )
+      );
+
+      // Permite que el flujo de eliminación borre el documento del perfil.
+      allow delete: if isOwner(userId);
+    }
+
+    // Cumpleaños del usuario: el nombre también se utiliza como ID.
+    match /usuarios/{userId}/{birthdayCollection}/{birthdayId} {
+      allow read, delete: if isOwner(userId)
+        && birthdayCollection == 'cumpleaños';
+
+      allow create, update: if isOwner(userId)
+        && birthdayCollection == 'cumpleaños'
+        && validBirthday(birthdayId);
+    }
+
+    // Gustos y regalos pasados anidados dentro de cada cumpleaños.
+    match /usuarios/{userId}/{birthdayCollection}/{birthdayId}/{itemsCollection}/{itemId} {
+      allow read, delete: if birthdayExists(
+          userId, birthdayCollection, birthdayId
+        )
+        && itemsCollection in ['preferencias', 'regalos_pasados'];
+
+      allow create, update: if birthdayExists(
+          userId, birthdayCollection, birthdayId
+        )
+        && validItem(itemsCollection);
+    }
+  }
+}
